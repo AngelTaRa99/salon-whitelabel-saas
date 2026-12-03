@@ -191,3 +191,17 @@ Migración `supabase/migrations/20261210000000_sprint9_gestion_cita_cliente.sql`
 - Límite conocido: al reprogramar, el propio horario actual de la cita cuenta como ocupado en el portal (no se ofrece mover la cita 15 minutos dentro de su propio hueco). SQL sí lo permitiría.
 - `cancellation_min_hours` se puede cambiar con el `GRANT UPDATE` de columna y la política del dueño; todavía no hay pantalla en el panel para hacerlo.
 
+## Sprint 10: recordatorios por correo
+
+Migración `supabase/migrations/20261211000000_sprint10_recordatorios.sql`. Prueba: `supabase/tests/reminders.sql` (el stub de pruebas ahora crea el rol `service_role`).
+
+- `reminder_jobs`: una fila por cita (índice único parcial `(appointment_id, kind, channel) WHERE kind = 'h24'`: dos corridas simultáneas no duplican). FK compuestas con `ON DELETE CASCADE`. RLS: el panel solo lee las de su salón y solo columnas sin `provider_message_id` ni `locked_at`; nadie escribe desde el cliente.
+- Todas las funciones del envío (`claim_reminders`, `reminder_prepare`, `complete_reminder`, `reminder_optout`, `reminder_skip_reason`) son `SECURITY DEFINER`, `search_path = ''` y `GRANT` **solo a `service_role`**: anon y authenticated no pueden ejecutarlas (la prueba lo verifica). La llave service_role vive solo en variables de Vercel.
+- `claim_reminders()`: reglas en SQL (cita activa, entre 3 h y 24 h antes, salón con recordatorios activos y datos legales completos, cliente con correo, no anonimizado y con consentimiento vigente `reminders_email`; solo de 08:00 a 20:59 hora del salón; tope diario). Usa `FOR UPDATE SKIP LOCKED` y marca `sending`; un trabajo que quede 15 min en `sending` regresa a la cola. Revalida lo que sigue en cola antes de enviar.
+- Reintentos: 3 intentos con espera de 1, 5 y 30 min; luego `failed`. Resend recibe como `Idempotency-Key` el id del trabajo, así un reintento no duplica el correo.
+- Si la cita cambia de hora (trigger `appointments_reminder_reschedule`), se borran los trabajos pendientes y el ya enviado pasa a `h24_superseded`, de modo que se puede mandar un recordatorio nuevo con la hora correcta.
+- Baja: `reminder_optout()` agrega un consentimiento `accepted = false` (no borra evidencia). El enlace del correo es `id del trabajo + HMAC` (clave derivada de `CRON_SECRET`), verificado en la app; GET solo muestra la confirmación y POST aplica.
+- `set_reminders_email()` (solo dueño) exige datos legales completos para encender.
+- El enlace de gestión del correo es un token del Sprint 9 emitido por `reminder_prepare()`; el token en claro solo existe en el correo.
+- Límite conocido: si el correo ya salió y la ruta se cae antes de registrar `sent`, el trabajo se reintenta a los 15 min y Resend lo deduplica por la llave de idempotencia (válida 24 h).
+

@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/cita/:token", headers: secretLinkHeaders },
       { source: "/s/:slug/cita/:token", headers: secretLinkHeaders },
+      { source: "/recordatorios/baja/:token", headers: secretLinkHeaders },
+      { source: "/s/:slug/recordatorios/baja/:token", headers: secretLinkHeaders },
     ];
   },
 };
