@@ -58,3 +58,16 @@ export function parseHost(rawHost: string | null | undefined, rootDomain: string
 
   return { kind: "custom_domain", domain: host };
 }
+
+/**
+ * Acceso a un tenant por ruta desde el dominio de la plataforma: `/s/<slug>/...`.
+ * Sirve mientras no hay dominio con subdominios comodín (p. ej. en *.vercel.app,
+ * donde no se pueden crear subdominios propios). Devuelve null si no aplica.
+ */
+export function parseTenantPath(pathname: string): { slug: string; rest: string } | null {
+  const match = /^\/s\/([^/]+)(\/.*)?$/.exec(pathname);
+  if (!match) return null;
+  const slug = (match[1] ?? "").toLowerCase();
+  if (slug.length > 63 || !SLUG_RE.test(slug) || RESERVED_SUBDOMAINS.has(slug)) return null;
+  return { slug, rest: match[2] ?? "" };
+}
