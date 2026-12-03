@@ -25,6 +25,7 @@ Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `su
 6. `supabase/migrations/20261207000000_sprint6_confirmacion_cliente.sql` (confirmación de la cita por enlace)
 7. `supabase/migrations/20261208000000_sprint7_agenda_realtime.sql` (agenda en vivo: publica `appointments` en Realtime)
 8. `supabase/migrations/20261209000000_sprint8_legal_consentimiento.sql` (aviso de privacidad, términos y consentimiento al reservar). **Aplícala antes de desplegar este código:** la reserva ahora exige `p_legal_version` y el panel lee columnas nuevas.
+9. `supabase/migrations/20261210000000_sprint9_gestion_cita_cliente.sql` (el cliente cancela o reprograma su cita con un enlace; plazo de cancelación por salón, 24 h por defecto)
 
 Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
 

@@ -35,4 +35,16 @@ describe("whatsapp del panel", () => {
     expect(appointmentMessage({ ...base, status: "confirmed", confirmUrl })).not.toContain(confirmUrl);
     expect(appointmentMessage({ ...base, status: "cancelled", confirmUrl })).not.toContain(confirmUrl);
   });
+
+  it("incluye el enlace de gestión en citas pendientes y confirmadas, y en ninguna otra", () => {
+    const base = { tenantName: "Salón", customerName: "Ana López", serviceName: "Corte", staffName: "Carlos", when: "lunes 10:00" };
+    const manageUrl = "https://salon.example.com/cita/abc";
+    expect(appointmentMessage({ ...base, status: "pending", manageUrl })).toContain(manageUrl);
+    expect(appointmentMessage({ ...base, status: "confirmed", manageUrl })).toContain(manageUrl);
+    for (const status of ["cancelled", "completed", "no_show"]) {
+      expect(appointmentMessage({ ...base, status, manageUrl })).not.toContain(manageUrl);
+    }
+    expect(appointmentMessage({ ...base, status: "confirmed" })).not.toContain("http");
+  });
 });
+

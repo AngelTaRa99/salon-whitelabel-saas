@@ -1,11 +1,9 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
-import { BookingFlow, type DayOption } from "@/components/booking/booking-flow";
-import { BOOKING_DAYS_AHEAD } from "@/lib/booking/availability";
+import { BookingFlow } from "@/components/booking/booking-flow";
 import { getBookingCatalog } from "@/lib/booking/catalog";
-import { LOCALE } from "@/lib/booking/format";
-import { addDays, localDate, zonedMinutesToUtc } from "@/lib/booking/time";
+import { buildDays } from "@/lib/booking/days";
 import { getLegalInfo } from "@/lib/legal/queries";
 import { privacyNoticeShort } from "@/lib/legal/templates";
 import { TENANT_BASE_HEADER } from "@/lib/tenant/headers";
@@ -37,24 +35,4 @@ export default async function TenantBookingPage({ params }: Props) {
       />
     </main>
   );
-}
-
-function buildDays(timeZone: string): DayOption[] {
-  const today = localDate(new Date(), timeZone);
-  const weekday = new Intl.DateTimeFormat(LOCALE, { timeZone, weekday: "short" });
-  const month = new Intl.DateTimeFormat(LOCALE, { timeZone, month: "short" });
-  const long = new Intl.DateTimeFormat(LOCALE, { timeZone, weekday: "long", day: "numeric", month: "long" });
-
-  return Array.from({ length: BOOKING_DAYS_AHEAD + 1 }, (_, i) => {
-    const date = addDays(today, i);
-    // Mediodía local: evita saltos de día por cambios de horario.
-    const noon = zonedMinutesToUtc(date, 12 * 60, timeZone);
-    return {
-      date,
-      weekday: i === 0 ? "Hoy" : i === 1 ? "Mañana" : weekday.format(noon).replace(".", ""),
-      day: Number(date.slice(8, 10)),
-      month: month.format(noon).replace(".", ""),
-      longLabel: long.format(noon),
-    };
-  });
 }
