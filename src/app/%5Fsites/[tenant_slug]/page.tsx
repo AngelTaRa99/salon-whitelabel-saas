@@ -20,7 +20,7 @@ export default async function TenantBookingPage({ params }: Props) {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col">
-      <BookingFlow tenantName={tenant.name} catalog={catalog} days={days} />
+      <BookingFlow tenantName={tenant.name} logoUrl={tenant.logoUrl} catalog={catalog} days={days} />
     </main>
   );
 }

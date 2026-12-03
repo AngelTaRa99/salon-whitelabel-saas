@@ -17,6 +17,7 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
       ? [
           { href: ctx.href("/servicios"), label: "Servicios", segment: "servicios" },
           { href: ctx.href("/personal"), label: "Personal", segment: "personal" },
+          { href: ctx.href("/marca"), label: "Marca", segment: "marca" },
         ]
       : []),
     ...(cash ? [{ href: ctx.href("/caja"), label: "Caja", segment: "caja" }] : []),
@@ -28,7 +29,12 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <Link href={ctx.href()} className="flex items-center gap-2 font-semibold">
-              <span className="inline-block size-3 rounded-full bg-primary" aria-hidden />
+              {ctx.tenant.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- WebP ya optimizado (≤ 512 px)
+                <img src={ctx.tenant.logoUrl} alt="" className="size-7 rounded object-contain" />
+              ) : (
+                <span className="inline-block size-3 rounded-full bg-primary" aria-hidden />
+              )}
               {ctx.tenant.name}
             </Link>
             <div className="flex items-center gap-3 text-sm">
