@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 
+import { AgendaLive } from "@/components/admin/agenda-live";
 import { AppointmentCard, type CardContext } from "@/components/admin/appointment-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
@@ -78,6 +79,7 @@ export default async function AgendaPage({ searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
+      <AgendaLive tenantId={ctx.tenant.id} timeZone={tz} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold first-letter:uppercase">{title}</h1>
