@@ -24,7 +24,7 @@ Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `su
 Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
 
 Detalles y cambios respecto al plan: [docs/sql-review.md](docs/sql-review.md).
-Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql`, `supabase/tests/public_booking.sql` y `supabase/tests/admin_operations.sql`.
+Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql`, `supabase/tests/public_booking.sql` y `supabase/tests/admin_operations.sql` y `supabase/tests/cash_superadmin.sql`.
 
 ## Portal público de reservas (Sprint 2)
 

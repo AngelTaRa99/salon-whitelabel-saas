@@ -96,3 +96,45 @@ Migración `supabase/migrations/20261204000000_sprint3_admin.sql`. Prueba: `supa
 - Bloqueos de horario (`time_blocks`: comidas, vacaciones) desde el panel: la tabla y la validación existen, falta la pantalla.
 - Reprogramar una cita (hoy se cancela y se crea otra).
 - Configuración del salón (nombre, colores, WhatsApp, zona horaria) desde el panel.
+
+---
+
+# Sprint 4: caja y superadmin
+
+Migración `supabase/migrations/20261205000000_sprint4_cash_superadmin.sql`. Prueba: `supabase/tests/cash_superadmin.sql`.
+
+| Cambio | Por qué |
+|---|---|
+| Índice único `cash_movements (appointment_id)` para ingresos | Una cita se cobra una sola vez (doble clic, dos pestañas). |
+| `REVOKE UPDATE ON cash_movements` | Los movimientos no se editan; un error se borra y se registra bien. |
+| Trigger `enforce_cash_rules` | `performed_by` es siempre quien registra; un cobro ligado a cita solo es ingreso y solo de una cita `completed`; respeta `features.cash_control`. |
+| `superadmin_list_tenants()`, `superadmin_create_tenant()`, `superadmin_update_tenant()` | Alta/edición de salones sin service role en la app. Cada una exige `is_superadmin()`. Validan zona horaria y `max_staff`; `features` se actualiza con `||` para no perder otros flags. |
+
+## Decisiones
+
+- **Caja solo del dueño**; staff no la ve.
+- Las **comisiones** se calculan al vuelo: citas terminadas del periodo × % actual de la ficha (no se congela el % por cita).
+- **Superadmin sin service role**: la app nunca tiene una llave que salte RLS. El superadmin es una ficha con rol `superadmin` en un tenant interno `plataforma`, ligada a una cuenta propia (una cuenta = un salón, así que no puede ser la del dueño de un salón).
+
+## Crear el superadmin (una sola vez, SQL Editor)
+
+1. En Supabase: Authentication → Users → Add user (email + contraseña, "Auto confirm"). Usa un correo distinto al de cualquier dueño.
+2. Corre (cambia el email):
+
+```sql
+INSERT INTO tenants (slug, name, timezone, subscription_status)
+VALUES ('plataforma', 'Plataforma', 'America/Hermosillo', 'suspended')
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO tenant_members (tenant_id, user_id, full_name, email, role)
+SELECT t.id, u.id, 'Superadmin', u.email, 'superadmin'
+FROM tenants t, auth.users u
+WHERE t.slug = 'plataforma' AND u.email = 'TU_CORREO_SUPERADMIN@ejemplo.com';
+```
+
+3. Entra a `https://<tu-dominio-vercel>/superadmin`.
+
+## Pendiente
+
+- Configuración del salón por el dueño (nombre, colores, WhatsApp) y moneda por tenant.
+- Cobro con método de pago (efectivo/tarjeta/transferencia) y cierre de caja con arqueo.
