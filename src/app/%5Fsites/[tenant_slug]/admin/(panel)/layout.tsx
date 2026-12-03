@@ -1,0 +1,48 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { AdminNav, type NavItem } from "@/components/admin/admin-nav";
+import { signOut } from "@/lib/admin/actions/auth";
+import { requireAdmin } from "@/lib/admin/session";
+
+/** Layout del panel: exige sesión de un miembro activo de este salón. */
+export default async function AdminPanelLayout({ children }: { children: ReactNode }) {
+  const ctx = await requireAdmin();
+  const items: NavItem[] = [
+    { href: ctx.href(), label: "Agenda", segment: null },
+    { href: ctx.href("/clientes"), label: "Clientes", segment: "clientes" },
+    ...(ctx.isOwner
+      ? [
+          { href: ctx.href("/servicios"), label: "Servicios", segment: "servicios" },
+          { href: ctx.href("/personal"), label: "Personal", segment: "personal" },
+        ]
+      : []),
+  ];
+
+  return (
+    <>
+      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <Link href={ctx.href()} className="flex items-center gap-2 font-semibold">
+              <span className="inline-block size-3 rounded-full bg-primary" aria-hidden />
+              {ctx.tenant.name}
+            </Link>
+            <div className="flex items-center gap-3 text-sm">
+              <span className="hidden text-muted-foreground sm:inline">
+                {ctx.member.fullName} · {ctx.isOwner ? "Dueño" : "Staff"}
+              </span>
+              <form action={signOut}>
+                <button type="submit" className="text-muted-foreground underline-offset-4 hover:underline">
+                  Salir
+                </button>
+              </form>
+            </div>
+          </div>
+          <AdminNav items={items} />
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-4 py-5">{children}</main>
+    </>
+  );
+}

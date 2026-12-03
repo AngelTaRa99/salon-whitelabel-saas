@@ -68,3 +68,31 @@ Migración `supabase/migrations/20261203000000_sprint2_public_booking.sql`. Prue
 - **CAPTCHA** (Turnstile, gratis en Cloudflare) en Sprint 5: hoy el límite es por teléfono/tenant/IP, pero alguien con muchos teléfonos falsos podría llenar la agenda hasta el tope por hora.
 - **Moneda por tenant**: el portal formatea en MXN.
 - Los slots se generan cada `duración + buffer` desde la hora de entrada (como dice el plan). Si una cita manual queda desfasada, puede quedar un hueco sin ofrecer; se puede cambiar a pasos fijos (ej. 15 min) si el piloto lo pide.
+
+---
+
+# Sprint 3: panel de administración
+
+Migración `supabase/migrations/20261204000000_sprint3_admin.sql`. Prueba: `supabase/tests/admin_operations.sql`.
+
+| Cambio | Por qué |
+|---|---|
+| `claim_membership()` (SECURITY DEFINER) | Vincula la cuenta de Auth con su ficha en `tenant_members` por email, solo si el email está confirmado y la ficha no tiene cuenta. El dueño da de alta al personal sin necesitar el service role. Una cuenta = un salón. |
+| `tenant_members`: `INSERT`/`UPDATE` por columnas, sin `user_id` | Con el grant del Sprint 1 un owner podía escribir cualquier `user_id` en una ficha de su salón y meter ahí una cuenta ajena. Ahora `user_id` solo lo escribe `claim_membership()`. |
+| Trigger `enforce_member_rules` | Nadie puede borrarse, desactivarse ni cambiarse el rol a sí mismo (evita que el salón se quede sin dueño). Límite `features.max_staff` sobre owner + staff activos. No aplica al SQL Editor ni al service role. |
+| `appointment_transition_allowed()` + trigger `enforce_appointment_rules` | Las transiciones de estado se validan en SQL, no solo en la UI (la caja y las comisiones del Sprint 4 dependen de "terminada"). Las citas del panel nacen `pending` o `confirmed`. |
+| `REVOKE DELETE ON appointments` | Las citas se cancelan, no se borran: conservan el historial del cliente y la relación con la caja. |
+| Índice `customers (tenant_id, lower(full_name))` | Búsqueda de clientes en el panel. |
+
+## Decisiones
+
+- **Caja solo del dueño** (ya estaba así en RLS desde el Sprint 1).
+- **Un usuario = un salón** (índice único de Sprint 1 + `claim_membership()`).
+- Las citas creadas desde el panel no exigen horario laboral (el salón decide si atiende fuera de horario), pero sí respetan la constraint anti-empalmes y los bloqueos.
+- Un 10 dígitos en el teléfono del cliente se manda a WhatsApp con la lada del WhatsApp del salón (o 52 si no hay).
+
+## Pendiente
+
+- Bloqueos de horario (`time_blocks`: comidas, vacaciones) desde el panel: la tabla y la validación existen, falta la pantalla.
+- Reprogramar una cita (hoy se cancela y se crea otra).
+- Configuración del salón (nombre, colores, WhatsApp, zona horaria) desde el panel.
