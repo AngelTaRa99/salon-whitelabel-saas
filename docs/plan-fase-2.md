@@ -194,8 +194,10 @@ CREATE TABLE reminder_jobs (
 );
 CREATE INDEX reminder_jobs_due_idx ON reminder_jobs (send_at) WHERE status = 'queued';
 
-ALTER TABLE tenants ALTER COLUMN features SET DEFAULT features || '{"reminders": {"email": true, "whatsapp": false}}';
--- (se aplica por UPDATE a los existentes; el DEFAULT real se escribe en la migración con jsonb_set)
+-- Flag por salón dentro de tenants.features (JSONB), apagado por defecto en los existentes:
+UPDATE tenants
+SET features = jsonb_set(features, '{reminders}', '{"email": false, "whatsapp": false}', true)
+WHERE NOT features ? 'reminders';
 
 CREATE TABLE notification_optouts (           -- baja desde el enlace del mensaje
   tenant_id UUID NOT NULL, customer_id UUID NOT NULL, channel TEXT NOT NULL,
