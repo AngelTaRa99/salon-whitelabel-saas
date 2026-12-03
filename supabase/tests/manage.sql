@@ -28,7 +28,7 @@ CREATE FUNCTION pg_temp.h(t text) RETURNS text LANGUAGE sql AS $$ SELECT encode(
 GRANT EXECUTE ON FUNCTION pg_temp.at_local(INT, TEXT), pg_temp.h(TEXT) TO anon, authenticated;
 
 -- e1 pendiente en 5 días 10:00; e2 confirmada 11:00; e7/e8 para el choque; e6 pendiente 6 días;
--- e9 pendiente en 12 h (dentro de las 24 h); e4 terminada; e5 cancelada; ec de otro salón (C, suspendido luego).
+-- e9 pendiente en 6 h (dentro del plazo de 12 h); e4 terminada; e5 cancelada; ec de otro salón (C, suspendido luego).
 CREATE FUNCTION pg_temp.mk(id TEXT, st appointment_status, s TIMESTAMPTZ) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO appointments (id, tenant_id, service_id, staff_id, customer_id, start_at, end_at, total_price, status)
   VALUES (('dddddddd-0000-0000-0000-0000000000' || id)::uuid, 'dddddddd-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-0000000000f1',
@@ -39,7 +39,7 @@ SELECT pg_temp.mk('e2', 'confirmed', pg_temp.at_local(5, '11:00'));
 SELECT pg_temp.mk('e6', 'pending', pg_temp.at_local(6, '10:00'));
 SELECT pg_temp.mk('e7', 'pending', pg_temp.at_local(7, '10:00'));
 SELECT pg_temp.mk('e8', 'pending', pg_temp.at_local(7, '11:00'));
-SELECT pg_temp.mk('e9', 'pending', now() + interval '12 hours');
+SELECT pg_temp.mk('e9', 'pending', now() + interval '6 hours');
 SELECT pg_temp.mk('e4', 'completed', now() - interval '2 days');
 SELECT pg_temp.mk('e5', 'cancelled', pg_temp.at_local(8, '10:00'));
 INSERT INTO appointments (id, tenant_id, service_id, staff_id, customer_id, start_at, end_at, total_price, status) VALUES
@@ -110,7 +110,7 @@ BEGIN
     RAISE EXCEPTION 'FALLO: vista incorrecta (%)', r;
   END IF;
   SELECT * INTO r FROM manage_view_by_token(ta, pg_temp.h('t-e9'));
-  IF r.outcome <> 'ok' OR r.can_change THEN RAISE EXCEPTION 'FALLO: cita en 12 h no debe poder cambiarse (%)', r; END IF;
+  IF r.outcome <> 'ok' OR r.can_change THEN RAISE EXCEPTION 'FALLO: cita en 6 h no debe poder cambiarse (%)', r; END IF;
   SELECT * INTO r FROM manage_view_by_token(tb, pg_temp.h('k-e1'));   -- token de otro salón
   IF r.outcome <> 'invalid' OR r.service_name IS NOT NULL THEN RAISE EXCEPTION 'FALLO: token ajeno no es invalid'; END IF;
   SELECT * INTO r FROM manage_view_by_token(ta, pg_temp.h('no-existe'));
@@ -127,7 +127,7 @@ BEGIN
 
   -- 3. Cancelar.
   SET LOCAL ROLE anon;
-  IF manage_cancel_by_token(ta, pg_temp.h('t-e9')) <> 'too_late' THEN RAISE EXCEPTION 'FALLO: debía ser too_late (cita en 12 h, plazo 24 h)'; END IF;
+  IF manage_cancel_by_token(ta, pg_temp.h('t-e9')) <> 'too_late' THEN RAISE EXCEPTION 'FALLO: debía ser too_late (cita en 6 h, plazo 12 h)'; END IF;
   IF manage_cancel_by_token(tb, pg_temp.h('t-e6')) <> 'invalid' THEN RAISE EXCEPTION 'FALLO: canceló con token de otro salón'; END IF;
   RESET ROLE;
   IF (SELECT status FROM appointments WHERE id IN (e9)) <> 'pending' OR (SELECT status FROM appointments WHERE id = e6) <> 'pending' THEN
@@ -145,12 +145,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM appointment_confirmation_tokens WHERE appointment_id = e6) THEN RAISE EXCEPTION 'FALLO: sigue vivo el enlace de confirmación'; END IF;
   -- Cancelada libera el hueco: otra cita puede tomar el mismo horario.
   PERFORM pg_temp.mk('f1', 'pending', pg_temp.at_local(6, '10:00'));
-  -- Con plazo 0 la cita en 12 h sí se puede cancelar.
+  -- Con plazo 0 la cita en 6 h sí se puede cancelar.
   UPDATE tenants SET cancellation_min_hours = 0 WHERE id = ta;
   SET LOCAL ROLE anon;
   IF manage_cancel_by_token(ta, pg_temp.h('t-e9')) <> 'cancelled' THEN RAISE EXCEPTION 'FALLO: con plazo 0 debía poder cancelar'; END IF;
   RESET ROLE;
-  UPDATE tenants SET cancellation_min_hours = 24 WHERE id = ta;
+  UPDATE tenants SET cancellation_min_hours = 12 WHERE id = ta;
   -- Token vencido / cita terminada.
   UPDATE appointment_manage_tokens SET expires_at = now() - interval '1 minute' WHERE token_hash = pg_temp.h('k-e1-venc');
   SET LOCAL ROLE anon;
@@ -193,9 +193,9 @@ BEGIN
   -- Misma hora.
   SELECT * INTO r FROM manage_reschedule_by_token(ta, pg_temp.h('t-e2'), pg_temp.at_local(5, '15:00'));
   IF r.outcome <> 'unchanged' THEN RAISE EXCEPTION 'FALLO: misma hora debía ser unchanged, fue %', r.outcome; END IF;
-  -- Dentro de las 24 h, token ajeno, cita cancelada y token inexistente.
+  -- Dentro del plazo de 12 h, token ajeno, cita cancelada y token inexistente.
   SELECT * INTO r FROM manage_reschedule_by_token(ta, pg_temp.h('t-e9'), pg_temp.at_local(9, '10:00'));
-  IF r.outcome NOT IN ('unavailable', 'too_late') THEN RAISE EXCEPTION 'FALLO: cita en 12 h/cancelada no debe reprogramarse (%)', r.outcome; END IF;
+  IF r.outcome NOT IN ('unavailable', 'too_late') THEN RAISE EXCEPTION 'FALLO: cita en 6 h/cancelada no debe reprogramarse (%)', r.outcome; END IF;
   SELECT * INTO r FROM manage_reschedule_by_token(tb, pg_temp.h('t-e2'), pg_temp.at_local(9, '10:00'));
   IF r.outcome <> 'invalid' THEN RAISE EXCEPTION 'FALLO: token ajeno debía ser invalid'; END IF;
   SELECT * INTO r FROM manage_reschedule_by_token(ta, pg_temp.h('t-e6'), pg_temp.at_local(9, '10:00'));

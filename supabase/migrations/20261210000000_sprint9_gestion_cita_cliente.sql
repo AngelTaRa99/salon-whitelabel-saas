@@ -6,7 +6,7 @@
 -- pública (anon). Token de TABLA APARTE: lo entregado en el Sprint 6 no se toca.
 --
 -- * El token vence al empezar la cita (si la cita se mueve, su vencimiento se mueve con ella).
--- * Cancelar y reprogramar solo hasta tenants.cancellation_min_hours antes (24 h por defecto,
+-- * Cancelar y reprogramar solo hasta tenants.cancellation_min_hours antes (12 h por defecto,
 --   decisión de Angel); después, "contacta al salón".
 -- * Máximo 2 reprogramaciones por cita. Reprogramar es UN solo UPDATE: la restricción de
 --   exclusión anti-empalme decide, así que dos clientes al mismo hueco no pueden ganar los dos.
@@ -18,7 +18,7 @@
 -- =============================================================================
 
 ALTER TABLE tenants
-  ADD COLUMN cancellation_min_hours INT NOT NULL DEFAULT 24
+  ADD COLUMN cancellation_min_hours INT NOT NULL DEFAULT 12
     CONSTRAINT tenants_cancellation_min_hours_range CHECK (cancellation_min_hours BETWEEN 0 AND 168);
 -- Lo cambia el dueño (a futuro desde el panel) con la política de update que ya existe.
 GRANT UPDATE (cancellation_min_hours) ON tenants TO authenticated;
