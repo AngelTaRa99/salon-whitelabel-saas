@@ -51,7 +51,17 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   let base = "";
   if (target.kind === "platform") {
     const byPath = parseTenantPath(pathname);
-    if (!byPath) return NextResponse.next({ request: { headers } });
+    if (!byPath) {
+      // /superadmin vive en el dominio de la plataforma: solo renueva la sesión.
+      if (pathname === "/superadmin" || pathname.startsWith("/superadmin/")) {
+        const session = await refreshSession(request, headers, env);
+        const response = NextResponse.next({ request: { headers } });
+        for (const c of session.cookies) response.cookies.set(c.name, c.value, c.options);
+        for (const [key, value] of Object.entries(session.headers)) response.headers.set(key, value);
+        return response;
+      }
+      return NextResponse.next({ request: { headers } });
+    }
     ref = { slug: byPath.slug };
     rest = byPath.rest || "/";
     base = `/s/${byPath.slug}`;

@@ -3,6 +3,12 @@ const CODES: Record<string, string> = {
   INVALID_TRANSITION: "Ese cambio de estado no está permitido.",
   CANNOT_EDIT_SELF: "No puedes cambiar tu propio rol ni desactivar tu acceso.",
   MAX_STAFF_REACHED: "Llegaste al límite de personal activo de tu plan. Desactiva a alguien o pide ampliar el plan.",
+  CASH_DISABLED: "La caja no está activa en tu plan.",
+  INVALID_CASH_MOVEMENT: "Ese movimiento no es válido. Solo se cobran citas terminadas.",
+  NOT_SUPERADMIN: "No tienes permiso de superadministrador.",
+  INVALID_TIMEZONE: "La zona horaria no es válida (ejemplo: America/Hermosillo).",
+  INVALID_FEATURES: "El límite de personal debe estar entre 1 y 100.",
+  TENANT_NOT_FOUND: "No se encontró el salón.",
 };
 
 export interface DbError {

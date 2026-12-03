@@ -3,11 +3,13 @@ import type { ReactNode } from "react";
 
 import { AdminNav, type NavItem } from "@/components/admin/admin-nav";
 import { signOut } from "@/lib/admin/actions/auth";
+import { isCashEnabled } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/session";
 
 /** Layout del panel: exige sesión de un miembro activo de este salón. */
 export default async function AdminPanelLayout({ children }: { children: ReactNode }) {
   const ctx = await requireAdmin();
+  const cash = ctx.isOwner && (await isCashEnabled(ctx));
   const items: NavItem[] = [
     { href: ctx.href(), label: "Agenda", segment: null },
     { href: ctx.href("/clientes"), label: "Clientes", segment: "clientes" },
@@ -17,6 +19,7 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
           { href: ctx.href("/personal"), label: "Personal", segment: "personal" },
         ]
       : []),
+    ...(cash ? [{ href: ctx.href("/caja"), label: "Caja", segment: "caja" }] : []),
   ];
 
   return (

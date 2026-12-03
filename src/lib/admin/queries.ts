@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 
 import { addDays, zonedMinutesToUtc } from "@/lib/booking/time";
@@ -356,3 +357,77 @@ export async function getCustomer(ctx: AdminContext, id: string): Promise<Custom
   if (error) throw new Error(`No se pudo cargar el cliente: ${error.message}`);
   return data ? toCustomer(customerRow.parse(data)) : null;
 }
+
+// ---- Caja -----------------------------------------------------------------------
+
+export interface CashMovement {
+  id: string;
+  type: "income" | "expense";
+  amount: number;
+  concept: string;
+  appointmentId: string | null;
+  createdAt: Date;
+  performedByName: string;
+}
+
+const cashRow = z.object({
+  id: z.string(),
+  type: z.enum(["income", "expense"]),
+  amount: z.coerce.number(),
+  concept: z.string(),
+  appointment_id: z.string().nullable(),
+  created_at: z.string(),
+  tenant_members: z.object({ full_name: z.string() }).nullable(),
+});
+
+/** Movimientos de caja registrados entre dos fechas locales del salón (inclusive). */
+export async function getCashMovements(ctx: AdminContext, fromDate: string, toDate: string): Promise<CashMovement[]> {
+  const tz = ctx.tenant.timezone;
+  const { data, error } = await ctx.db
+    .from("cash_movements")
+    .select("id, type, amount, concept, appointment_id, created_at, tenant_members!cash_movements_member_fk(full_name)")
+    .eq("tenant_id", ctx.tenant.id)
+    .gte("created_at", zonedMinutesToUtc(fromDate, 0, tz).toISOString())
+    .lt("created_at", zonedMinutesToUtc(addDays(toDate, 1), 0, tz).toISOString())
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`No se pudo cargar la caja: ${error.message}`);
+  return cashRow
+    .array()
+    .parse(data ?? [])
+    .map((r) => ({
+      id: r.id,
+      type: r.type,
+      amount: r.amount,
+      concept: r.concept,
+      appointmentId: r.appointment_id,
+      createdAt: new Date(r.created_at),
+      performedByName: r.tenant_members?.full_name ?? "",
+    }));
+}
+
+/** ¿Citas ya cobradas? Devuelve los ids (de la lista dada) con un ingreso registrado. */
+export async function getChargedAppointmentIds(ctx: AdminContext, appointmentIds: string[]): Promise<Set<string>> {
+  if (appointmentIds.length === 0) return new Set();
+  const { data, error } = await ctx.db
+    .from("cash_movements")
+    .select("appointment_id")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("type", "income")
+    .in("appointment_id", appointmentIds);
+  if (error) throw new Error(`No se pudo cargar la caja: ${error.message}`);
+  return new Set(
+    z
+      .object({ appointment_id: z.string() })
+      .array()
+      .parse(data ?? [])
+      .map((r) => r.appointment_id),
+  );
+}
+
+/** ¿El salón tiene activo el módulo de caja (tenants.features.cash_control)? */
+export const isCashEnabled = cache(async (ctx: AdminContext): Promise<boolean> => {
+  const { data, error } = await ctx.db.from("tenants").select("features").eq("id", ctx.tenant.id).maybeSingle();
+  if (error) throw new Error(`No se pudo cargar la configuración: ${error.message}`);
+  const parsed = z.object({ features: z.object({ cash_control: z.boolean().optional() }).passthrough() }).safeParse(data);
+  return parsed.success ? parsed.data.features.cash_control !== false : true;
+});
