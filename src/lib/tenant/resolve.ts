@@ -5,6 +5,11 @@ import { tenantRowSchema, toTenant, type Tenant, type TenantRef } from "./types"
 const TTL_MS = 30_000;
 const cache = new Map<string, { expires: number; tenant: Tenant | null }>();
 
+/** Olvida los tenants en caché de esta instancia (tras editar la marca). */
+export function clearTenantCache(): void {
+  cache.clear();
+}
+
 function cacheKey(ref: TenantRef): string {
   return "slug" in ref ? `s:${ref.slug}` : `d:${ref.domain}`;
 }

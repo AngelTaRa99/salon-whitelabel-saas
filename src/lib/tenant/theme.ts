@@ -22,6 +22,12 @@ export function readableForeground(background: string): "#000000" | "#ffffff" {
   return luminance(background) > 0.179 ? "#000000" : "#ffffff";
 }
 
+/** Relación de contraste WCAG entre dos colores #rrggbb (1 a 21). */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 function safeHex(value: string, fallback: string): string {
   return HEX_RE.test(value) ? value.toLowerCase() : fallback;
 }

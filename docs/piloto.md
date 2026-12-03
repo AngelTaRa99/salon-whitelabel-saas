@@ -10,7 +10,7 @@
 2. Crea en Supabase (*Authentication → Users → Add user*, con *Auto Confirm*) al dueño con el **mismo email** de su ficha de dueño.
 3. El dueño entra en `<slug>.tudominio.com/admin/login`.
 4. El dueño captura: servicios (duración, precio, buffer), personal con sus servicios y horario semanal, y el WhatsApp del salón.
-5. Colores de marca en el salón (branding).
+5. Logo y colores: el dueño en `/admin/marca` (o tú desde la ficha del salón en `/superadmin`).
 6. Personal: cada quien activa su acceso en `/admin/login?modo=activar`.
 
 ## Prueba de humo (con el dueño)

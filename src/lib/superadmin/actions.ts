@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { saveBranding } from "@/lib/branding/apply";
+import { parseBrandingForm } from "@/lib/branding/schema";
 import { adminErrorMessage, type FormState } from "@/lib/admin/errors";
 import { isValidTimeZone } from "@/lib/booking/time";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -111,4 +113,30 @@ function tenantError(error: { code?: string; message?: string }): string {
   if (error.code === "23505") return "Ese subdominio, dominio propio o email ya está en uso.";
   if (error.code === "23514") return "Subdominio reservado o formato inválido. Prueba con otro.";
   return adminErrorMessage(error);
+}
+
+/** Marca de cualquier salón (colores y logo) desde /superadmin. */
+export async function updateTenantBranding(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db } = await requireSuperadmin();
+  const id = z.guid().safeParse(form.get("id"));
+  if (!id.success) return { error: "Solicitud inválida." };
+  const parsed = parseBrandingForm(form);
+  if (!parsed.ok) return { error: parsed.error };
+
+  const { data: current } = await db.from("tenants").select("logo_path").eq("id", id.data).maybeSingle();
+  return saveBranding({
+    db,
+    tenantId: id.data,
+    input: parsed.data,
+    currentLogoPath: (current?.logo_path as string | null | undefined) ?? null,
+    persist: async (colors, logo) => {
+      const { error } = await db.rpc("superadmin_set_branding", {
+        p_id: id.data,
+        p_brand_colors: colors,
+        p_change_logo: logo.changed,
+        p_logo_path: logo.changed ? logo.path : null,
+      });
+      return error;
+    },
+  });
 }

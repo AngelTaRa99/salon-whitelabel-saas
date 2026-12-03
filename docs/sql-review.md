@@ -134,7 +134,19 @@ WHERE t.slug = 'plataforma' AND u.email = 'TU_CORREO_SUPERADMIN@ejemplo.com';
 
 3. Entra a `https://<tu-dominio-vercel>/superadmin`.
 
+## Sprint 5: marca (logo y colores)
+
+| Cambio | Por qué |
+|---|---|
+| `tenants.logo_path` + CHECK `<id del salón>/logo-<16 hex>.webp` | Nadie puede apuntar el logo a otra carpeta, a `../` ni a un archivo con otra extensión. |
+| Bucket `branding` público, 256 KB, solo `image/webp` | Aunque se salten la app, Storage rechaza archivos grandes u otros tipos. |
+| Políticas de `storage.objects`: INSERT/DELETE solo del dueño en su carpeta (o superadmin), nombre estricto, sin UPDATE | Un salón no puede escribir en otro; los logos son inmutables. |
+| `superadmin_set_branding()` | El superadmin edita marca sin service role; los CHECK validan colores y ruta. |
+| `resolve_tenant()` devuelve `logo_path` | El portal pinta el logo sin consultas extra. |
+
+La app además re-codifica toda imagen a WebP en el servidor (`src/lib/branding/image.ts`). Pruebas: `supabase/tests/branding.sql`.
+
 ## Pendiente
 
-- Configuración del salón por el dueño (nombre, colores, WhatsApp) y moneda por tenant.
+- Moneda por tenant.
 - Cobro con método de pago (efectivo/tarjeta/transferencia) y cierre de caja con arqueo.

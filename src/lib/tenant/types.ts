@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { logoUrl } from "@/lib/branding/path";
+
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 export const brandColorsSchema = z.object({
@@ -24,6 +26,8 @@ export const tenantRowSchema = z.object({
   is_suspended: z.boolean(),
   // Opcional para no romper si la migración del Sprint 2 aún no está aplicada.
   whatsapp_phone: z.string().nullable().optional(),
+  // Opcional: la migración del Sprint 5 puede no estar aplicada todavía.
+  logo_path: z.string().nullable().optional(),
 });
 
 export interface Tenant {
@@ -35,6 +39,8 @@ export interface Tenant {
   isSuspended: boolean;
   /** Número (solo dígitos, con lada) al que el cliente manda el resumen por wa.me. */
   whatsappPhone: string | null;
+  /** URL pública del logo (bucket "branding"), o null si el salón no tiene. */
+  logoUrl: string | null;
 }
 
 export type TenantRef = { slug: string } | { domain: string };
@@ -48,5 +54,6 @@ export function toTenant(row: z.infer<typeof tenantRowSchema>): Tenant {
     timezone: row.timezone,
     isSuspended: row.is_suspended,
     whatsappPhone: row.whatsapp_phone ?? null,
+    logoUrl: logoUrl(row.logo_path),
   };
 }

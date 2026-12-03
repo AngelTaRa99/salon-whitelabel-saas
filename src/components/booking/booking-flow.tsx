@@ -28,11 +28,12 @@ const STEP_TITLES: Record<Step, string> = {
 
 interface Props {
   tenantName: string;
+  logoUrl?: string | null;
   catalog: BookingCatalog;
   days: DayOption[];
 }
 
-export function BookingFlow({ tenantName, catalog, days }: Props) {
+export function BookingFlow({ tenantName, logoUrl, catalog, days }: Props) {
   const [step, setStep] = useState<Step>(1);
   const [service, setService] = useState<PublicService | null>(null);
   const [staffChoice, setStaffChoice] = useState<string>(ANY);
@@ -134,6 +135,10 @@ export function BookingFlow({ tenantName, catalog, days }: Props) {
             >
               <ArrowLeft className="size-5" />
             </button>
+          ) : null}
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- WebP ya optimizado (≤ 512 px)
+            <img src={logoUrl} alt="" className="size-9 shrink-0 rounded-md object-contain" />
           ) : null}
           <div className="min-w-0">
             <p className="truncate text-sm text-muted-foreground">{tenantName}</p>

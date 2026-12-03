@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ActionForm } from "@/components/admin/action-form";
+import { BrandingFields } from "@/components/branding/branding-fields";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
-import { updateTenant } from "@/lib/superadmin/actions";
+import { getBranding } from "@/lib/branding/queries";
+import { updateTenant, updateTenantBranding } from "@/lib/superadmin/actions";
 import { listTenants, STATUS_LABELS, SUBSCRIPTION_STATUSES } from "@/lib/superadmin/queries";
 import { requireSuperadmin } from "@/lib/superadmin/session";
 
@@ -16,8 +18,9 @@ export default async function EditTenantPage({ params }: Props) {
   const { id } = await params;
   const tenant = (await listTenants(db)).find((t) => t.id === id);
   if (!tenant) notFound();
+  const branding = await getBranding(db, tenant.id);
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+    <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <Link href="/superadmin" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> Salones
       </Link>
@@ -55,6 +58,13 @@ export default async function EditTenantPage({ params }: Props) {
               Módulo de caja activo
             </label>
           </div>
+        </ActionForm>
+      </Card>
+      <h2 className="mt-2 text-lg font-semibold">Marca</h2>
+      <Card className="p-5">
+        <ActionForm action={updateTenantBranding} submitLabel="Guardar marca" className="gap-6">
+          <input type="hidden" name="id" value={tenant.id} />
+          <BrandingFields salonName={tenant.name} colors={branding.colors} logoUrl={branding.logoUrl} />
         </ActionForm>
       </Card>
       <p className="text-xs text-muted-foreground">
