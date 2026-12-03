@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 
 import { AdminNav, type NavItem } from "@/components/admin/admin-nav";
 import { signOut } from "@/lib/admin/actions/auth";
+import { getLegalStatus, legalPending } from "@/lib/legal/admin";
+import { LEGAL_VERSION } from "@/lib/legal/version";
 import { isCashEnabled } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/session";
 
@@ -10,6 +12,7 @@ import { requireAdmin } from "@/lib/admin/session";
 export default async function AdminPanelLayout({ children }: { children: ReactNode }) {
   const ctx = await requireAdmin();
   const cash = ctx.isOwner && (await isCashEnabled(ctx));
+  const pendingLegal = ctx.isOwner && legalPending(await getLegalStatus(ctx), LEGAL_VERSION);
   const items: NavItem[] = [
     { href: ctx.href(), label: "Agenda", segment: null },
     { href: ctx.href("/clientes"), label: "Clientes", segment: "clientes" },
@@ -18,6 +21,7 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
           { href: ctx.href("/servicios"), label: "Servicios", segment: "servicios" },
           { href: ctx.href("/personal"), label: "Personal", segment: "personal" },
           { href: ctx.href("/marca"), label: "Marca", segment: "marca" },
+          { href: ctx.href("/legal"), label: pendingLegal ? "Legal •" : "Legal", segment: "legal" },
         ]
       : []),
     ...(cash ? [{ href: ctx.href("/caja"), label: "Caja", segment: "caja" }] : []),
@@ -51,6 +55,14 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
           <AdminNav items={items} />
         </div>
       </header>
+      {pendingLegal ? (
+        <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">
+          Falta completar tus datos legales o aceptar los términos del servicio.{" "}
+          <Link href={ctx.href("/legal")} className="font-medium underline underline-offset-2">
+            Completar ahora
+          </Link>
+        </div>
+      ) : null}
       <main className="mx-auto w-full max-w-6xl px-4 py-5">{children}</main>
     </>
   );

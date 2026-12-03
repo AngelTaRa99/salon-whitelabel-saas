@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_CUSTOMER: "Revisa tu nombre y teléfono (10 a 15 dígitos).",
   TOO_MANY_BOOKINGS: "Ya tienes 3 citas próximas con este número. Escríbenos por WhatsApp para agendar más.",
   TENANT_RATE_LIMIT: "Estamos recibiendo muchas reservas. Intenta de nuevo en unos minutos.",
+  CONSENT_REQUIRED: "Para reservar necesitas aceptar el aviso de privacidad y los términos de uso.",
+  LEGAL_VERSION_STALE: "Actualizamos nuestros textos legales. Recarga la página y vuelve a intentarlo.",
   RATE_LIMITED: "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
 };
 

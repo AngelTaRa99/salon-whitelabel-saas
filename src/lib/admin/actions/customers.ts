@@ -85,3 +85,16 @@ export async function deleteCustomer(_prev: FormState, form: FormData): Promise<
   }
   redirect(ctx.href("/clientes"));
 }
+
+/**
+ * Derecho de cancelación (ARCO): quita nombre, teléfono, correo y notas del cliente y de
+ * sus citas, y conserva las citas y la caja sin identificarlo. Solo el dueño; no se revierte.
+ */
+export async function anonymizeCustomer(_prev: FormState, form: FormData): Promise<FormState> {
+  const ctx = await requireAdmin({ ownerOnly: true });
+  const id = z.guid().safeParse(form.get("id"));
+  if (!id.success) return { error: "Solicitud inválida." };
+  const { error } = await ctx.db.rpc("anonymize_customer", { p_customer_id: id.data });
+  if (error) return { error: adminErrorMessage(error) };
+  redirect(ctx.href(`/clientes/${id.data}`));
+}

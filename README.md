@@ -24,6 +24,7 @@ Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `su
 5. `supabase/migrations/20261206000000_sprint5_branding.sql` (logo, bucket `branding` y políticas de Storage)
 6. `supabase/migrations/20261207000000_sprint6_confirmacion_cliente.sql` (confirmación de la cita por enlace)
 7. `supabase/migrations/20261208000000_sprint7_agenda_realtime.sql` (agenda en vivo: publica `appointments` en Realtime)
+8. `supabase/migrations/20261209000000_sprint8_legal_consentimiento.sql` (aviso de privacidad, términos y consentimiento al reservar). **Aplícala antes de desplegar este código:** la reserva ahora exige `p_legal_version` y el panel lee columnas nuevas.
 
 Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
 

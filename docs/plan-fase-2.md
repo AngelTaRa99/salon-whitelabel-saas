@@ -27,14 +27,27 @@ El flujo de reserva pide teléfono y deja el correo opcional. En México el clie
 | 8 | Aviso de privacidad, términos y consentimiento (punto 5) | Sin consentimiento registrado no se debe enviar ningún mensaje automático; además WhatsApp exige opt-in. |
 | 9 | Enlace de gestión: cancelar y reprogramar (punto 2) | Se puede usar ya, compartiéndolo a mano por `wa.me`; los recordatorios después solo lo incluyen. |
 | 10 | Motor de recordatorios + correo (punto 1) | Cola, programación y primer canal. |
-| 11 | WhatsApp Cloud API (punto 1) | Depende de cuentas y plantillas de Meta (plazos externos); detrás de un flag por salón. |
+| 11 (pospuesto) | WhatsApp Cloud API (punto 1) | Depende de cuentas y plantillas de Meta (plazos externos); detrás de un flag por salón. |
 | 12 | Hardening y piloto | Pruebas de carga, seguridad y salida al salón piloto. |
 
 La numeración continúa la del repo (migraciones hasta `sprint7`).
 
 ---
 
-# 2. Decisiones que Angel debe tomar (con costo real y recomendación)
+# 1b. Decisiones tomadas por Angel (3-dic-2026)
+
+| # | Decisión | Efecto en el plan |
+|---|---|---|
+| D1 | **Empezar por correo.** | Sprint 10 entrega el canal de correo (Resend). El Sprint 11 (WhatsApp Cloud API) queda **pospuesto**: no se construye ni se hacen trámites con Meta por ahora. La interfaz `ReminderChannel` se mantiene para sumarlo después. |
+| D2 | **Programar con Supabase** (`pg_cron` + `pg_net`). | Se mantiene la recomendación tal cual; Vercel Cron queda como destino futuro al pasar a Pro. |
+| D3 | **Valores por defecto aprobados**, salvo la cancelación: **mínimo 24 h antes** (D3.3 pasa de 12 h a 24 h). | `tenants.cancellation_min_hours` con valor por defecto 24; el rango permitido sigue siendo configurable por salón. Recordatorio a 24 h, silencio 21:00-08:00 y máximo 2 reprogramaciones, sin cambios. |
+| D4 | **Adelante con el aviso legal.** | Sprint 8 arranca primero. La revisión de abogado (D3.6) sigue recomendada antes del piloto. |
+
+Consecuencia de D1 y D3 juntas: con el recordatorio a 24 h y la cancelación libre hasta 24 h antes, el recordatorio llega justo en el límite del plazo. Para que el cliente pueda actuar, el recordatorio se envía **unas 26 h antes** (no 24 h exactas), de modo que el enlace aún permita cancelar. Se ajusta en el Sprint 10 (`computeSendAt`) y queda como pendiente de confirmar con Angel en ese sprint.
+
+---
+
+# 2. Decisiones que Angel debía tomar (opciones y costos) (con costo real y recomendación)
 
 ## D1. Canal de los recordatorios
 
@@ -87,7 +100,7 @@ Restricciones verificadas:
 |---|---|---|
 | D3.1 | Anticipación del recordatorio | 24 h antes (ventana de ±30 min). Segundo recordatorio a 2 h queda para después. |
 | D3.2 | Horario de silencio | No enviar de 21:00 a 08:00 en la zona del salón; si cae en silencio, se adelanta a las 20:00 del día previo o se envía a las 08:00 si la cita es después de las 10:00. |
-| D3.3 | Cancelación libre hasta | 12 h antes (configurable por salón en `cancellation_min_hours`). Dentro de ese plazo el enlace muestra "contacta al salón" con `wa.me`. |
+| D3.3 | Cancelación libre hasta | **24 h antes** (decidido por Angel; configurable por salón en `cancellation_min_hours`). Dentro de ese plazo el enlace muestra "contacta al salón" con `wa.me`. |
 | D3.4 | Reprogramaciones por cita | Máximo 2. |
 | D3.5 | Quién es el "responsable" de los datos | El **salón** es el responsable y la **plataforma es encargada** (ver sección 5.3). Requiere que Angel acepte esa estructura. |
 | D3.6 | Revisión legal | Recomendada una sola vez, sobre las plantillas, antes del piloto (sección 9). |
@@ -111,6 +124,8 @@ Restricciones verificadas:
 Cada migración con su archivo de prueba en `supabase/tests/` y su sección en `docs/sql-review.md`, como en los sprints anteriores.
 
 ## Migración `sprint8_legal_consentimiento` (Sprint 8)
+
+> Implementado con una desviación: los textos legales viven en el código (`src/lib/legal/templates.ts`) y la base solo guarda las versiones (`legal_versions`); no hay tabla `legal_documents`. Ver `docs/sql-review.md`.
 
 ```sql
 -- Datos del responsable (el salón) para el aviso de privacidad
@@ -160,7 +175,7 @@ CREATE TABLE appointment_manage_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (appointment_id, tenant_id) REFERENCES appointments (id, tenant_id) ON DELETE CASCADE
 );
-ALTER TABLE tenants ADD COLUMN cancellation_min_hours INT NOT NULL DEFAULT 12 CHECK (cancellation_min_hours BETWEEN 0 AND 168);
+ALTER TABLE tenants ADD COLUMN cancellation_min_hours INT NOT NULL DEFAULT 24 CHECK (cancellation_min_hours BETWEEN 0 AND 168);
 ALTER TABLE appointments
   ADD COLUMN cancelled_by TEXT CHECK (cancelled_by IN ('customer', 'staff')),
   ADD COLUMN cancelled_at TIMESTAMPTZ,
@@ -285,7 +300,7 @@ Sprint 10: Motor de recordatorios + correo (punto 1)
 ├── Política: ventana, horario de silencio, consentimiento, bajas
 └── Estado del recordatorio en la ficha de la cita
 
-Sprint 11: WhatsApp Cloud API (punto 1)
+Sprint 11 (POSPUESTO por decisión de Angel): WhatsApp Cloud API (punto 1)
 ├── Plantilla de utilidad aprobada + WhatsAppChannel
 ├── Webhook de estados de entrega y de respuesta BAJA (firma verificada)
 └── Flag por salón features.reminders.whatsapp
@@ -378,7 +393,9 @@ Sprint 12: Hardening y piloto
 
 **Angel debe:** crear la cuenta de Resend, **verificar el dominio de envío** (registros DNS en Cloudflare: SPF, DKIM, DMARC), generar la llave API y ponerla en Vercel (`RESEND_API_KEY`); generar un `CRON_SECRET` aleatorio y ponerlo en Vercel y en Supabase Vault; activar `pg_cron` y `pg_net` en Supabase; decidir si el salón piloto activa correo.
 
-## Sprint 11: WhatsApp Cloud API
+## Sprint 11 (pospuesto): WhatsApp Cloud API
+
+> Pospuesto por decisión de Angel (empezar solo por correo). Se conserva como referencia.
 
 **Criterios de aceptación**
 - Con la plantilla aprobada y el consentimiento de WhatsApp, el cliente recibe el recordatorio con el enlace; el estado pasa a entregado/leído por webhook.

@@ -8,6 +8,9 @@ const CODES: Record<string, string> = {
   NOT_SUPERADMIN: "No tienes permiso de superadministrador.",
   INVALID_TIMEZONE: "La zona horaria no es válida (ejemplo: America/Hermosillo).",
   INVALID_FEATURES: "El límite de personal debe estar entre 1 y 100.",
+  CONSENT_REQUIRED: "La versión de los términos cambió. Recarga la página e intenta de nuevo.",
+  NOT_AUTHORIZED: "Solo el dueño del salón puede hacer esto.",
+  CUSTOMER_NOT_FOUND: "No se encontró el cliente.",
   TENANT_NOT_FOUND: "No se encontró el salón.",
 };
 

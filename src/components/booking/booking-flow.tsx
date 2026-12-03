@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Clock, MessageCircle, User, Users } from "lucide-reac
 import { useMemo, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import { REMINDER_OPT_IN_VISIBLE } from "@/lib/legal/version";
 import { createBooking, fetchSlots, type BookingResult, type SlotOption } from "@/lib/booking/actions";
 import type { BookingCatalog, PublicService } from "@/lib/booking/catalog";
 import { formatDuration, formatPrice } from "@/lib/booking/format";
@@ -31,9 +32,13 @@ interface Props {
   logoUrl?: string | null;
   catalog: BookingCatalog;
   days: DayOption[];
+  /** Prefijo público del salón ("" o "/s/<slug>") para enlazar /privacidad y /terminos. */
+  legalBase: string;
+  /** Aviso de privacidad simplificado (el integral está en /privacidad). */
+  privacySummary: string | null;
 }
 
-export function BookingFlow({ tenantName, logoUrl, catalog, days }: Props) {
+export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, privacySummary }: Props) {
   const [step, setStep] = useState<Step>(1);
   const [service, setService] = useState<PublicService | null>(null);
   const [staffChoice, setStaffChoice] = useState<string>(ANY);
@@ -82,6 +87,16 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days }: Props) {
   function submit(form: FormData) {
     if (!service || !slot) return;
     setError(null);
+    // Respaldo del atributo "required": el servidor y SQL lo exigen de todos modos.
+    if (form.get("accept") !== "on") {
+      setError("Para reservar necesitas aceptar el aviso de privacidad y los términos de uso.");
+      return;
+    }
+    const wantsReminders = REMINDER_OPT_IN_VISIBLE && form.get("reminders") === "on";
+    if (wantsReminders && !String(form.get("email") ?? "").trim()) {
+      setError("Escribe tu correo para recibir recordatorios.");
+      return;
+    }
     startTransition(async () => {
       const res = await createBooking({
         serviceId: service.id,
@@ -91,6 +106,8 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days }: Props) {
         customerPhone: String(form.get("phone") ?? ""),
         customerEmail: String(form.get("email") ?? ""),
         notes: String(form.get("notes") ?? ""),
+        acceptedTerms: true,
+        remindersEmail: wantsReminders,
       });
       if (res.ok) {
         setResult(res);
@@ -259,6 +276,7 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days }: Props) {
             <Field label="Correo (opcional)" name="email" type="email" autoComplete="email" maxLength={255} />
             <label className="flex flex-col gap-1 text-sm font-medium">
               Notas (opcional)
+              <span className="text-xs font-normal text-muted-foreground">Preferencias para tu cita. No escribas datos de salud.</span>
               <textarea
                 name="notes"
                 maxLength={500}
@@ -266,6 +284,30 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days }: Props) {
                 className="rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
+
+            <div className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
+              {privacySummary ? <p className="text-xs text-muted-foreground">{privacySummary}</p> : null}
+              <label className="flex items-start gap-2">
+                <input type="checkbox" name="accept" required className="mt-0.5 size-4 shrink-0 accent-primary" />
+                <span>
+                  He leído el{" "}
+                  <a href={`${legalBase}/privacidad`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    aviso de privacidad
+                  </a>{" "}
+                  y los{" "}
+                  <a href={`${legalBase}/terminos`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    términos de uso
+                  </a>{" "}
+                  y los acepto.
+                </span>
+              </label>
+              {REMINDER_OPT_IN_VISIBLE ? (
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" name="reminders" className="mt-0.5 size-4 shrink-0 accent-primary" />
+                  <span>Quiero recibir un recordatorio de mi cita por correo (opcional).</span>
+                </label>
+              ) : null}
+            </div>
 
             {error && <ErrorNote message={error} />}
 

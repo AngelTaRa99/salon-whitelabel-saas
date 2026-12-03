@@ -18,6 +18,14 @@ if (!tenant || !service || !staff || !start || !url || !key) {
 }
 const n = Number(nArg ?? 10);
 
+// Desde el Sprint 8 la reserva exige la versión legal vigente.
+const legalRes = await fetch(`${url}/rest/v1/rpc/current_legal_version`, {
+  method: "POST",
+  headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+  body: "{}",
+});
+const legalVersion = await legalRes.json().catch(() => null);
+
 async function book(i) {
   // Un teléfono distinto por intento, para no chocar con el límite por teléfono.
   const phone = `55${String(10000000 + Math.floor(Math.random() * 89999999))}`;
@@ -26,7 +34,7 @@ async function book(i) {
     headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({
       p_tenant_id: tenant, p_service_id: service, p_staff_id: staff, p_start_at: start,
-      p_customer_name: `PRUEBA CONCURRENCIA ${i}`, p_customer_phone: phone,
+      p_customer_name: `PRUEBA CONCURRENCIA ${i}`, p_customer_phone: phone, p_legal_version: legalVersion,
     }),
   });
   const body = await res.json().catch(() => ({}));

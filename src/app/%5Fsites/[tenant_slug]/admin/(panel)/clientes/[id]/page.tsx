@@ -6,7 +6,7 @@ import { ActionForm, DeleteForm } from "@/components/admin/action-form";
 import { CustomerFields } from "@/components/admin/customer-fields";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge, Card, CardTitle } from "@/components/ui/card";
-import { deleteCustomer, updateCustomer } from "@/lib/admin/actions/customers";
+import { anonymizeCustomer, deleteCustomer, updateCustomer } from "@/lib/admin/actions/customers";
 import { formatDate } from "@/lib/admin/format";
 import { getCustomer, getCustomerAppointments } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/session";
@@ -25,7 +25,8 @@ export default async function CustomerPage({ params }: Props) {
   const tz = ctx.tenant.timezone;
   const visits = history.filter((a) => a.status === "completed").length;
   const noShows = history.filter((a) => a.status === "no_show").length;
-  const wa = whatsAppLink(customer.phone, `Hola ${customer.fullName.split(" ")[0]}, te escribimos de ${ctx.tenant.name}.`, ctx.tenant.whatsappPhone);
+  const anonymized = customer.anonymizedAt !== null;
+  const wa = anonymized ? null : whatsAppLink(customer.phone, `Hola ${customer.fullName.split(" ")[0]}, te escribimos de ${ctx.tenant.name}.`, ctx.tenant.whatsappPhone);
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
@@ -46,17 +47,27 @@ export default async function CustomerPage({ params }: Props) {
               <MessageCircle aria-hidden /> WhatsApp
             </a>
           ) : null}
-          <Link href={`${ctx.href("/citas/nueva")}?cliente=${customer.id}`} className={buttonVariants()}>
-            <CalendarPlus aria-hidden /> Agendar
-          </Link>
+          {anonymized ? null : (
+            <Link href={`${ctx.href("/citas/nueva")}?cliente=${customer.id}`} className={buttonVariants()}>
+              <CalendarPlus aria-hidden /> Agendar
+            </Link>
+          )}
         </div>
       </div>
 
-      <Card>
-        <ActionForm action={updateCustomer} submitLabel="Guardar cambios">
-          <CustomerFields customer={customer} />
-        </ActionForm>
-      </Card>
+      {anonymized ? (
+        <Card>
+          <p className="text-sm text-muted-foreground">
+            Este cliente pidió que se eliminaran sus datos personales. Se conservan sus citas y cobros sin identificarlo.
+          </p>
+        </Card>
+      ) : (
+        <Card>
+          <ActionForm action={updateCustomer} submitLabel="Guardar cambios">
+            <CustomerFields customer={customer} />
+          </ActionForm>
+        </Card>
+      )}
 
       <Card className="flex flex-col gap-3">
         <CardTitle>Historial</CardTitle>
@@ -82,6 +93,16 @@ export default async function CustomerPage({ params }: Props) {
           </ul>
         )}
       </Card>
+
+      {ctx.isOwner && !anonymized ? (
+        <Card className="flex flex-col gap-2">
+          <CardTitle>Eliminar datos personales</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Si el cliente ejerce su derecho de cancelación, borra su nombre, teléfono, correo y notas (también las de sus citas). Las citas y la caja se conservan sin identificarlo.
+          </p>
+          <DeleteForm action={anonymizeCustomer} id={customer.id} label="Eliminar sus datos personales" confirmLabel="Sí, eliminar datos" />
+        </Card>
+      ) : null}
 
       {history.length === 0 ? <DeleteForm action={deleteCustomer} id={customer.id} label="Borrar cliente" /> : null}
     </div>

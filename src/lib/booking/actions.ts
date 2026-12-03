@@ -3,6 +3,8 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 
+import { consentInput } from "@/lib/legal/consent";
+import { LEGAL_VERSION } from "@/lib/legal/version";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { TENANT_SLUG_HEADER } from "@/lib/tenant/headers";
 import { resolveTenant } from "@/lib/tenant/resolve";
@@ -85,6 +87,7 @@ const bookingInput = z.object({
     .transform((v) => v || null)
     .pipe(z.string().email().nullable()),
   notes: z.string().trim().max(500).optional(),
+  ...consentInput.shape,
 });
 
 export type BookingInput = z.input<typeof bookingInput>;
@@ -101,6 +104,8 @@ export type BookingResult =
   | { ok: false; error: string; slotTaken?: boolean };
 
 export async function createBooking(input: BookingInput): Promise<BookingResult> {
+  // La casilla del aviso de privacidad y los términos es obligatoria (y SQL la exige otra vez).
+  if (input.acceptedTerms !== true) return { ok: false, error: bookingErrorMessage("CONSENT_REQUIRED") };
   const parsed = bookingInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: bookingErrorMessage("INVALID_CUSTOMER") };
   const ctx = await currentTenant();
@@ -142,11 +147,18 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
       p_customer_phone: data.customerPhone,
       p_customer_email: data.customerEmail,
       p_notes: data.notes || null,
+      p_legal_version: LEGAL_VERSION,
+      p_consent_reminders: data.remindersEmail && data.customerEmail !== null,
     });
 
     if (error) {
       const code = bookingErrorCode(error);
       if (code === "SLOT_TAKEN" && candidates.length > 1) continue;
+      // El cliente sí aceptó: si SQL pide consentimiento es que la versión del código y la de la base no coinciden.
+      if (code === "CONSENT_REQUIRED") {
+        console.error("book_appointment rechazó la versión legal", LEGAL_VERSION);
+        return { ok: false, error: bookingErrorMessage("LEGAL_VERSION_STALE") };
+      }
       if (!code) console.error("book_appointment falló", error);
       return { ok: false, error: bookingErrorMessage(code ?? ""), slotTaken: code === "SLOT_TAKEN" };
     }

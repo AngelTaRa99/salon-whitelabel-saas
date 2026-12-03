@@ -299,6 +299,7 @@ const customerRow = z.object({
   email: z.string().nullable(),
   notes: z.string().nullable(),
   created_at: z.string(),
+  anonymized_at: z.string().nullable(),
 });
 
 export interface Customer {
@@ -308,6 +309,8 @@ export interface Customer {
   email: string | null;
   notes: string | null;
   createdAt: Date;
+  /** Si no es null, el cliente ya fue anonimizado (derecho de cancelación). */
+  anonymizedAt: Date | null;
 }
 
 function toCustomer(r: z.infer<typeof customerRow>): Customer {
@@ -318,10 +321,11 @@ function toCustomer(r: z.infer<typeof customerRow>): Customer {
     email: r.email,
     notes: r.notes,
     createdAt: new Date(r.created_at),
+    anonymizedAt: r.anonymized_at ? new Date(r.anonymized_at) : null,
   };
 }
 
-const CUSTOMER_SELECT = "id, full_name, phone, email, notes, created_at";
+const CUSTOMER_SELECT = "id, full_name, phone, email, notes, created_at, anonymized_at";
 export const CUSTOMER_PAGE_SIZE = 50;
 
 /** Busca por nombre o teléfono. Los comodines de LIKE en la búsqueda se escapan. */
