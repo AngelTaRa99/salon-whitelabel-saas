@@ -159,7 +159,8 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
         console.error("book_appointment rechazó la versión legal", LEGAL_VERSION);
         return { ok: false, error: bookingErrorMessage("LEGAL_VERSION_STALE") };
       }
-      if (!code) console.error("book_appointment falló", error);
+      // Solo código y mensaje: "details" de Postgres puede traer valores del cliente (teléfono, correo).
+      if (!code) console.error("book_appointment falló", { code: error.code, message: error.message });
       return { ok: false, error: bookingErrorMessage(code ?? ""), slotTaken: code === "SLOT_TAKEN" };
     }
 

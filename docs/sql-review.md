@@ -205,3 +205,15 @@ Migración `supabase/migrations/20261211000000_sprint10_recordatorios.sql`. Prue
 - El enlace de gestión del correo es un token del Sprint 9 emitido por `reminder_prepare()`; el token en claro solo existe en el correo.
 - Límite conocido: si el correo ya salió y la ruta se cae antes de registrar `sent`, el trabajo se reintenta a los 15 min y Resend lo deduplica por la llave de idempotencia (válida 24 h).
 
+## Sprint 12: hardening
+
+Pruebas: `supabase/tests/hardening.sql` (corre con las demás) y `supabase/tests/concurrent_claim.sh` (manual, solo en base de pruebas).
+
+- Auditoría estructural automática: toda tabla de `public` con RLS; sin privilegios de `anon` sobre las tablas sensibles; toda función `SECURITY DEFINER` con `search_path` fijo; ninguna ejecutable por `PUBLIC`; las del envío solo para `service_role`; toda tabla con `tenant_id` tiene política salvo las cerradas a propósito (`consents`, tokens). Cubre tablas y funciones futuras sin tocar la prueba.
+- Carga: 560 citas dentro de la ventana en una pasada, por lotes de 20: 560 reclamadas, ninguna repetida, segunda pasada no reclama nada.
+- Corte del cron de 20 h: al volver solo se reclaman citas que aún cumplen las reglas (nada ya pasado ni a menos de 3 h); a las 22:00 locales no sale nada.
+- Tope diario: con tope 100 nunca salen más de 100 en 24 h.
+- Concurrencia real: 6 sesiones reclamando a la vez 400 recordatorios (`FOR UPDATE SKIP LOCKED`): 400 reclamados, 400 distintos.
+- Revisión de logs: los únicos `console.error` registran errores de configuración o código y mensaje de Postgres (ya no el objeto completo, cuyos `details` pueden traer teléfono o correo). Las rutas de recordatorios no registran direcciones ni contenido.
+- `npm audit --omit=dev`: 0 vulnerabilidades (3-dic-2026).
+
