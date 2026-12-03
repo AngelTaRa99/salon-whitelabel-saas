@@ -22,11 +22,12 @@ Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `su
 3. `supabase/migrations/20261204000000_sprint3_admin.sql`
 4. `supabase/migrations/20261205000000_sprint4_cash_superadmin.sql`
 5. `supabase/migrations/20261206000000_sprint5_branding.sql` (logo, bucket `branding` y políticas de Storage)
+6. `supabase/migrations/20261207000000_sprint6_confirmacion_cliente.sql` (confirmación de la cita por enlace)
 
 Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
 
 Detalles y cambios respecto al plan: [docs/sql-review.md](docs/sql-review.md).
-Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql`, `supabase/tests/public_booking.sql` y `supabase/tests/admin_operations.sql` `supabase/tests/cash_superadmin.sql` y `supabase/tests/branding.sql`. Para correrlas en un PostgreSQL local usa `supabase/tests/supabase_stub.sql`.
+Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql`, `supabase/tests/public_booking.sql` y `supabase/tests/admin_operations.sql` `supabase/tests/cash_superadmin.sql`, `supabase/tests/branding.sql` y `supabase/tests/confirmation.sql`. Para correrlas en un PostgreSQL local usa `supabase/tests/supabase_stub.sql`.
 
 ## Portal público de reservas (Sprint 2)
 
@@ -79,3 +80,9 @@ El tema (`--primary-color`, `--secondary-color`, `--accent-color`) se inyecta de
 - Logo: PNG, JPG o WebP. El navegador lo reduce antes de enviarlo y el servidor lo **valida y re-codifica a WebP** (máx. 512 px y 200 KB; el bucket rechaza más de 256 KB). Se aceptan solo por firma real del archivo (no por extensión): SVG, GIF, HTML y demás se rechazan; EXIF, comentarios y datos pegados al final se eliminan.
 - El nombre del archivo lo genera el servidor (`<salón>/logo-<16 hex>.webp`); políticas de Storage y un CHECK en SQL impiden subir o apuntar a otra carpeta.
 - Pruebas: `src/lib/branding/__tests__/*` (archivos maliciosos, polyglots, bombas de descompresión, rutas) y `supabase/tests/branding.sql` (RLS y Storage).
+
+## Confirmación por WhatsApp y vista mensual (Sprint 6)
+
+- El botón de WhatsApp de una cita **pendiente** pasa por `admin/citas/[id]/whatsapp`: genera un enlace único (`/confirmar/<token>`), lo agrega al mensaje y redirige a `wa.me`. El token tiene 256 bits, vence a los 7 días o al empezar la cita, y en la base solo se guarda su hash.
+- `/confirmar/<token>` es pública (sin login) y respeta tenant y marca. Un GET solo muestra la cita; el botón la pasa de `pending` a `confirmed` (idempotente). Nunca expone datos del cliente ni de otras citas.
+- La agenda del panel tiene vista **Mes** además de Día y Semana.

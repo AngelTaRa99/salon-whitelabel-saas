@@ -36,6 +36,8 @@ export interface AppointmentMessageInput {
   /** Fecha y hora ya formateadas en la zona del salón. */
   when: string;
   status: string;
+  /** Enlace para que el cliente confirme solo; se incluye en el mensaje de citas pendientes. */
+  confirmUrl?: string;
 }
 
 function firstName(fullName: string): string {
@@ -48,7 +50,9 @@ export function appointmentMessage(a: AppointmentMessageInput): string {
   const detail = `${a.serviceName} con ${a.staffName}, ${a.when}`;
   switch (a.status) {
     case "pending":
-      return `${hi} Recibimos tu cita: ${detail}. ¿Nos confirmas tu asistencia?`;
+      return a.confirmUrl
+        ? `${hi} Recibimos tu cita: ${detail}. Confírmala con un toque aquí: ${a.confirmUrl}`
+        : `${hi} Recibimos tu cita: ${detail}. ¿Nos confirmas tu asistencia?`;
     case "confirmed":
       return `${hi} Te recordamos tu cita: ${detail}. ¡Te esperamos!`;
     case "cancelled":

@@ -150,3 +150,12 @@ La app además re-codifica toda imagen a WebP en el servidor (`src/lib/branding/
 
 - Moneda por tenant.
 - Cobro con método de pago (efectivo/tarjeta/transferencia) y cierre de caja con arqueo.
+
+## Sprint 6: confirmación por enlace
+
+Migración `supabase/migrations/20261207000000_sprint6_confirmacion_cliente.sql`. Prueba: `supabase/tests/confirmation.sql`.
+
+- Tabla `appointment_confirmation_tokens`: solo guarda el hash SHA-256 del token, FK compuesta `(appointment_id, tenant_id)`, RLS activo y sin grants (nadie la lee desde la API).
+- `issue_confirmation_token()` (solo panel): valida que la cita sea del tenant del usuario y esté pendiente; vence al empezar la cita o a los 7 días; conserva los 5 tokens más recientes por cita.
+- `confirmation_by_token()` (anon): exige que el token sea del tenant de la petición; token inexistente y de otro salón dan el mismo `invalid`. Solo cambia `pending` a `confirmed`, es idempotente y devuelve únicamente servicio, especialista y hora de esa cita. Con `p_confirm = false` no cambia nada, para que las vistas previas de WhatsApp no confirmen solas.
+

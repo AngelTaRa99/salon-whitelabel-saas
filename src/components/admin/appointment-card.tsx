@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/card";
 import type { AgendaAppointment } from "@/lib/admin/queries";
 import { isActiveStatus, STATUS_LABELS, STATUS_STYLES } from "@/lib/admin/status";
-import { appointmentMessage, whatsAppLink } from "@/lib/admin/whatsapp";
+import { appointmentMessage, toWhatsAppNumber, whatsAppLink } from "@/lib/admin/whatsapp";
 import { formatDateTime, formatTime } from "@/lib/booking/format";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,15 @@ export interface CardContext {
   href: (path?: string) => string;
 }
 
+/**
+ * Destino del botón de WhatsApp. Para citas pendientes apunta al handler del panel,
+ * que genera el enlace de confirmación al momento y redirige a wa.me; para el resto
+ * es un wa.me directo.
+ */
 export function appointmentWhatsApp(a: AgendaAppointment, c: CardContext): string | null {
+  if (a.status === "pending") {
+    return toWhatsAppNumber(a.customerPhone, c.tenantPhone) ? c.href(`/citas/${a.id}/whatsapp`) : null;
+  }
   return whatsAppLink(
     a.customerPhone,
     appointmentMessage({
