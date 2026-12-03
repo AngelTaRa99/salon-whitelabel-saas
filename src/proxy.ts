@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getEnv } from "@/lib/env";
+import { getEnv, getRootDomain } from "@/lib/env";
 import { TENANT_ID_HEADER, TENANT_SLUG_HEADER } from "@/lib/tenant/headers";
 import { parseHost, parseTenantPath } from "@/lib/tenant/host";
 import { resolveTenant } from "@/lib/tenant/resolve";
@@ -30,13 +30,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   let rootDomain: string;
   try {
-    rootDomain = getEnv().NEXT_PUBLIC_ROOT_DOMAIN;
+    getEnv();
+    rootDomain = getRootDomain();
   } catch (error) {
     // Configuración incompleta (p. ej. variables no definidas en Vercel): mensaje
     // claro en vez de un "Internal Server Error" genérico. No expone valores.
     console.error(error);
     return new NextResponse(
-      "Configuración incompleta: faltan variables de entorno de Supabase. Revisa .env.example.",
+      "Configuración incompleta: faltan variables de entorno (Supabase o dominio raíz). Revisa .env.example.",
       { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }
