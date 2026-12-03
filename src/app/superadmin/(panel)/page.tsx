@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/card";
 import { listTenants, STATUS_LABELS, type SubscriptionStatus } from "@/lib/superadmin/queries";
 import { requireSuperadmin } from "@/lib/superadmin/session";
 
+// Depende de la sesión: nunca se prerenderiza en el build (no requiere variables de entorno).
+export const dynamic = "force-dynamic";
+
 const STATUS_STYLE: Record<SubscriptionStatus, string> = {
   trialing: "border-sky-300 text-sky-800",
   active: "border-emerald-300 text-emerald-800",

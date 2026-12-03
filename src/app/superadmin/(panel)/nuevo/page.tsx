@@ -8,6 +8,9 @@ import { createTenant } from "@/lib/superadmin/actions";
 import { STATUS_LABELS, SUBSCRIPTION_STATUSES } from "@/lib/superadmin/queries";
 import { requireSuperadmin } from "@/lib/superadmin/session";
 
+// Depende de la sesión: nunca se prerenderiza en el build (no requiere variables de entorno).
+export const dynamic = "force-dynamic";
+
 export default async function NewTenantPage() {
   await requireSuperadmin();
   return (

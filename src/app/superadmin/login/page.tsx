@@ -6,6 +6,9 @@ import { Field, Input } from "@/components/ui/input";
 import { signInSuperadmin, signOutSuperadmin } from "@/lib/superadmin/actions";
 import { loadSuperadmin, SUPERADMIN_HOME } from "@/lib/superadmin/session";
 
+// Depende de la sesión: nunca se prerenderiza en el build (no requiere variables de entorno).
+export const dynamic = "force-dynamic";
+
 type Props = { searchParams: Promise<{ error?: string }> };
 
 export default async function SuperadminLoginPage({ searchParams }: Props) {

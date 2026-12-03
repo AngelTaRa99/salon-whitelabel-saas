@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+// Depende de la sesión: nunca se prerenderiza en el build (no requiere variables de entorno).
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Superadmin",
   robots: { index: false, follow: false },

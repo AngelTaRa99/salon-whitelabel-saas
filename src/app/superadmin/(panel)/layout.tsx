@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 import { requireSuperadmin, SUPERADMIN_HOME } from "@/lib/superadmin/session";
 import { signOutSuperadmin } from "@/lib/superadmin/actions";
 
+// Depende de la sesión: nunca se prerenderiza en el build (no requiere variables de entorno).
+export const dynamic = "force-dynamic";
+
 export default async function SuperadminPanelLayout({ children }: { children: ReactNode }) {
   const { email } = await requireSuperadmin();
   return (
