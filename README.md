@@ -19,11 +19,12 @@ Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `su
 
 1. `supabase/migrations/20261202000000_sprint1_core_schema.sql`
 2. `supabase/migrations/20261203000000_sprint2_public_booking.sql`
+3. `supabase/migrations/20261204000000_sprint3_admin.sql`
 
 Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
 
 Detalles y cambios respecto al plan: [docs/sql-review.md](docs/sql-review.md).
-Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql` y `supabase/tests/public_booking.sql`.
+Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql`, `supabase/tests/public_booking.sql` y `supabase/tests/admin_operations.sql`.
 
 ## Portal público de reservas (Sprint 2)
 
@@ -32,6 +33,18 @@ Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_iso
 - `src/lib/booking/slots.ts`: `calculateAvailableSlots()` (sección 6 del plan), función pura con pruebas.
 - `src/lib/booking/actions.ts`: Server Actions `fetchSlots` y `createBooking`. El tenant sale del header del proxy, nunca del cliente.
 - `book_appointment()` en SQL: única vía para que un visitante anónimo cree una cita. Valida servicio, staff, horario, bloqueos y límites; el precio sale del servicio.
+
+## Panel de administración (Sprint 3)
+
+`http://salon-demo.localhost:3000/admin` (o `https://<tu-proyecto>.vercel.app/s/salon-demo/admin`).
+
+- **Acceso**: email y contraseña de Supabase Auth. La cuenta se vincula sola con su ficha de `tenant_members` por email confirmado (`claim_membership()` en SQL). El dueño da de alta al personal en *Personal* y cada quien activa su acceso en `/admin/login?modo=activar`.
+  - Primer dueño: crea el usuario en Supabase (Authentication → Users → Add user, con *Auto Confirm*) usando el mismo email de su ficha en `tenant_members`.
+  - En Authentication → URL Configuration pon tu dominio como *Site URL* y agrega `https://<tu-dominio>/**` a *Redirect URLs* (para el correo de confirmación).
+- **Agenda** (`/admin`): vista diaria por especialista y semanal, filtro por persona, cambio de estado a un clic y botón de WhatsApp (`wa.me`) con mensaje según el estado. Alta de citas desde el panel (llamadas o visitas).
+- **Estados**: pendiente → confirmada → en curso → terminada, más cancelada y no vino. Las transiciones válidas están en `src/lib/admin/status.ts` y se validan otra vez en SQL; una prueba verifica que ambas tablas coincidan.
+- **Catálogos**: servicios y personal (con servicios que ofrece y horario semanal) solo para el dueño; clientes (búsqueda, ficha con notas e historial) para todo el equipo.
+- La caja (Sprint 4) será solo del dueño.
 
 ## Multi-tenant
 

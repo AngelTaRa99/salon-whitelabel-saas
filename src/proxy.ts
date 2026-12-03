@@ -1,7 +1,8 @@
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getEnv, getRootDomain } from "@/lib/env";
-import { TENANT_ID_HEADER, TENANT_SLUG_HEADER } from "@/lib/tenant/headers";
+import { getEnv, getRootDomain, type Env } from "@/lib/env";
+import { TENANT_BASE_HEADER, TENANT_ID_HEADER, TENANT_SLUG_HEADER } from "@/lib/tenant/headers";
 import { parseHost, parseTenantPath } from "@/lib/tenant/host";
 import { resolveTenant } from "@/lib/tenant/resolve";
 import type { TenantRef } from "@/lib/tenant/types";
@@ -27,10 +28,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const headers = new Headers(request.headers);
   headers.delete(TENANT_ID_HEADER);
   headers.delete(TENANT_SLUG_HEADER);
+  headers.delete(TENANT_BASE_HEADER);
 
+  let env: Env;
   let rootDomain: string;
   try {
-    getEnv();
+    env = getEnv();
     rootDomain = getRootDomain();
   } catch (error) {
     // Configuración incompleta (p. ej. variables no definidas en Vercel): mensaje
@@ -45,11 +48,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const target = parseHost(request.headers.get("host"), rootDomain);
   let ref: TenantRef;
   let rest = pathname;
+  let base = "";
   if (target.kind === "platform") {
     const byPath = parseTenantPath(pathname);
     if (!byPath) return NextResponse.next({ request: { headers } });
     ref = { slug: byPath.slug };
     rest = byPath.rest || "/";
+    base = `/s/${byPath.slug}`;
   } else {
     ref = target.kind === "slug" ? { slug: target.slug } : { domain: target.domain };
   }
@@ -65,10 +70,49 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   headers.set(TENANT_ID_HEADER, tenant.id);
   headers.set(TENANT_SLUG_HEADER, tenant.slug);
+  headers.set(TENANT_BASE_HEADER, base);
+
+  // Panel: renueva la sesión de Supabase antes de renderizar. Los Server Components
+  // no pueden escribir cookies, así que sin esto la sesión caduca a la hora.
+  const isAdmin = rest === "/admin" || rest.startsWith("/admin/");
+  const session = isAdmin ? await refreshSession(request, headers, env) : null;
 
   url.pathname = `/_sites/${tenant.slug}${rest === "/" ? "" : rest}`;
   url.search = search;
-  return NextResponse.rewrite(url, { request: { headers } });
+  const response = NextResponse.rewrite(url, { request: { headers } });
+  if (session) {
+    for (const c of session.cookies) response.cookies.set(c.name, c.value, c.options);
+    for (const [key, value] of Object.entries(session.headers)) response.headers.set(key, value);
+  }
+  return response;
+}
+
+interface RefreshedSession {
+  cookies: { name: string; value: string; options: CookieOptions }[];
+  headers: Record<string, string>;
+}
+
+async function refreshSession(request: NextRequest, headers: Headers, env: Env): Promise<RefreshedSession> {
+  const out: RefreshedSession = { cookies: [], headers: {} };
+  try {
+    const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (items, cacheHeaders) => {
+          for (const c of items) request.cookies.set(c.name, c.value);
+          out.cookies = items;
+          out.headers = cacheHeaders;
+        },
+      },
+    });
+    await supabase.auth.getClaims();
+    // La página debe ver los tokens renovados, no los de la petición original.
+    if (out.cookies.length > 0) headers.set("cookie", request.cookies.toString());
+  } catch (error) {
+    // Si Auth no responde, la página decide (redirige a login); no se rompe el sitio.
+    console.error("No se pudo renovar la sesión", error);
+  }
+  return out;
 }
 
 export const config = {
