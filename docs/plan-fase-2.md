@@ -40,10 +40,10 @@ La numeración continúa la del repo (migraciones hasta `sprint7`).
 |---|---|---|
 | D1 | **Empezar por correo.** | Sprint 10 entrega el canal de correo (Resend). El Sprint 11 (WhatsApp Cloud API) queda **pospuesto**: no se construye ni se hacen trámites con Meta por ahora. La interfaz `ReminderChannel` se mantiene para sumarlo después. |
 | D2 | **Programar con Supabase** (`pg_cron` + `pg_net`). | Se mantiene la recomendación tal cual; Vercel Cron queda como destino futuro al pasar a Pro. |
-| D3 | **Valores por defecto aprobados**, salvo la cancelación: **mínimo 24 h antes** (D3.3 pasa de 12 h a 24 h). | `tenants.cancellation_min_hours` con valor por defecto 24; el rango permitido sigue siendo configurable por salón. Recordatorio a 24 h, silencio 21:00-08:00 y máximo 2 reprogramaciones, sin cambios. |
+| D3 | **Valores por defecto aprobados.** Angel probó primero 24 h para la cancelación y después volvió a **12 h antes** (3-dic-2026). | `tenants.cancellation_min_hours` con valor por defecto **12** (configurable por salón). Recordatorio a 24 h, silencio 21:00-08:00 y máximo 2 reprogramaciones, sin cambios. |
 | D4 | **Adelante con el aviso legal.** | Sprint 8 arranca primero. La revisión de abogado (D3.6) sigue recomendada antes del piloto. |
 
-Consecuencia de D1 y D3 juntas: con el recordatorio a 24 h y la cancelación libre hasta 24 h antes, el recordatorio llega justo en el límite del plazo. Para que el cliente pueda actuar, el recordatorio se envía **unas 26 h antes** (no 24 h exactas), de modo que el enlace aún permita cancelar. Se ajusta en el Sprint 10 (`computeSendAt`) y queda como pendiente de confirmar con Angel en ese sprint.
+Con el recordatorio a 24 h y la cancelación libre hasta 12 h antes, el cliente que lo recibe aún tiene unas 12 h para cancelar o cambiar desde el enlace. No hace falta adelantar el recordatorio (la idea de enviarlo ~26 h antes ya no aplica).
 
 ---
 
@@ -100,7 +100,7 @@ Restricciones verificadas:
 |---|---|---|
 | D3.1 | Anticipación del recordatorio | 24 h antes (ventana de ±30 min). Segundo recordatorio a 2 h queda para después. |
 | D3.2 | Horario de silencio | No enviar de 21:00 a 08:00 en la zona del salón; si cae en silencio, se adelanta a las 20:00 del día previo o se envía a las 08:00 si la cita es después de las 10:00. |
-| D3.3 | Cancelación libre hasta | **24 h antes** (decidido por Angel; configurable por salón en `cancellation_min_hours`). Dentro de ese plazo el enlace muestra "contacta al salón" con `wa.me`. |
+| D3.3 | Cancelación libre hasta | **12 h antes** (decidido por Angel; configurable por salón en `cancellation_min_hours`). Dentro de ese plazo el enlace muestra "contacta al salón" con `wa.me`. |
 | D3.4 | Reprogramaciones por cita | Máximo 2. |
 | D3.5 | Quién es el "responsable" de los datos | El **salón** es el responsable y la **plataforma es encargada** (ver sección 5.3). Requiere que Angel acepte esa estructura. |
 | D3.6 | Revisión legal | Recomendada una sola vez, sobre las plantillas, antes del piloto (sección 9). |
@@ -175,7 +175,7 @@ CREATE TABLE appointment_manage_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (appointment_id, tenant_id) REFERENCES appointments (id, tenant_id) ON DELETE CASCADE
 );
-ALTER TABLE tenants ADD COLUMN cancellation_min_hours INT NOT NULL DEFAULT 24 CHECK (cancellation_min_hours BETWEEN 0 AND 168);
+ALTER TABLE tenants ADD COLUMN cancellation_min_hours INT NOT NULL DEFAULT 12 CHECK (cancellation_min_hours BETWEEN 0 AND 168);
 ALTER TABLE appointments
   ADD COLUMN cancelled_by TEXT CHECK (cancelled_by IN ('customer', 'staff')),
   ADD COLUMN cancelled_at TIMESTAMPTZ,

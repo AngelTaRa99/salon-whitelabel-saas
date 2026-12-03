@@ -178,3 +178,16 @@ Migración `supabase/migrations/20261209000000_sprint8_legal_consentimiento.sql`
 - Desviación del plan: los textos legales viven en el código (`src/lib/legal/templates.ts`, versionados con git) y no en una tabla `legal_documents`. Evita guardar y renderizar texto editable en la base (riesgo de inyección) y el versionado ya lo da git; la base solo conoce la versión (`legal_versions`).
 - Para cambiar un texto: subir `LEGAL_VERSION` (`src/lib/legal/version.ts`) y agregar esa versión en una migración nueva; hasta entonces los clientes con la página abierta reciben "recarga la página".
 
+## Sprint 9: el cliente cancela o reprograma con un enlace
+
+Migración `supabase/migrations/20261210000000_sprint9_gestion_cita_cliente.sql`. Prueba: `supabase/tests/manage.sql`.
+
+- Tabla `appointment_manage_tokens` (aparte de la de confirmación): solo el hash SHA-256, FK compuesta `(appointment_id, tenant_id)`, RLS activo y sin grants. El token vence al empezar la cita y, si la cita se mueve, su vencimiento se mueve con ella.
+- `issue_manage_token()` (solo panel): cita del mismo tenant, `pending` o `confirmed` y a futuro; conserva los 5 más recientes.
+- `manage_view_by_token()` (anon): solo lectura. Devuelve servicio, especialista, hora, si aún puede cambiar y cuántas reprogramaciones le quedan; **nunca** teléfono, correo, notas ni precio (la prueba revisa las columnas). Token inexistente, mal formado y de otro salón dan el mismo `invalid`.
+- `manage_cancel_by_token()` (anon): `UPDATE ... WHERE status IN ('pending','confirmed')` (dos clics cancelan una vez), registra `cancelled_by = 'customer'` y la hora, y borra los enlaces de confirmación. Fuera del plazo (`tenants.cancellation_min_hours`, 12 por defecto) responde `too_late`.
+- `manage_reschedule_by_token()` (anon): mismo servicio y especialista; valida ventana de 60 días, horario laboral en la zona del salón y bloqueos como `book_appointment()`; el empalme con otras citas lo decide la restricción de exclusión en **un solo UPDATE** (dos clientes al mismo hueco: gana uno, el otro recibe `slot_taken` y su cita original no cambia). Máximo 2 reprogramaciones y mismo plazo que cancelar.
+- Las tres funciones devuelven un `outcome` (no lanzan excepciones) y no distinguen entre "no existe" y "es de otro salón"; con el salón suspendido responden `unavailable`.
+- Límite conocido: al reprogramar, el propio horario actual de la cita cuenta como ocupado en el portal (no se ofrece mover la cita 15 minutos dentro de su propio hueco). SQL sí lo permitiría.
+- `cancellation_min_hours` se puede cambiar con el `GRANT UPDATE` de columna y la política del dueño; todavía no hay pantalla en el panel para hacerlo.
+

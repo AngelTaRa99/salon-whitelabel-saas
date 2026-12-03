@@ -38,10 +38,16 @@ export interface AppointmentMessageInput {
   status: string;
   /** Enlace para que el cliente confirme solo; se incluye en el mensaje de citas pendientes. */
   confirmUrl?: string;
+  /** Enlace para que el cliente cambie o cancele su cita (citas pendientes y confirmadas). */
+  manageUrl?: string;
 }
 
 function firstName(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] ?? fullName;
+}
+
+function manageSuffix(url: string | undefined): string {
+  return url ? ` Si necesitas cambiarla o cancelarla, hazlo aquí: ${url}` : "";
 }
 
 /** Mensaje prellenado según el estado de la cita. */
@@ -50,11 +56,11 @@ export function appointmentMessage(a: AppointmentMessageInput): string {
   const detail = `${a.serviceName} con ${a.staffName}, ${a.when}`;
   switch (a.status) {
     case "pending":
-      return a.confirmUrl
+      return `${a.confirmUrl
         ? `${hi} Recibimos tu cita: ${detail}. Confírmala con un toque aquí: ${a.confirmUrl}`
-        : `${hi} Recibimos tu cita: ${detail}. ¿Nos confirmas tu asistencia?`;
+        : `${hi} Recibimos tu cita: ${detail}. ¿Nos confirmas tu asistencia?`}${manageSuffix(a.manageUrl)}`;
     case "confirmed":
-      return `${hi} Te recordamos tu cita: ${detail}. ¡Te esperamos!`;
+      return `${hi} Te recordamos tu cita: ${detail}. ¡Te esperamos!${manageSuffix(a.manageUrl)}`;
     case "cancelled":
       return `${hi} Tu cita (${detail}) quedó cancelada. Si quieres reagendar, con gusto te ayudamos.`;
     case "no_show":
