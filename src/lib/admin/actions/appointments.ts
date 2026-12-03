@@ -4,15 +4,18 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { timeToMinutes, zonedMinutesToUtc } from "@/lib/booking/time";
+import { localDate, timeToMinutes, zonedMinutesToUtc } from "@/lib/booking/time";
 
+import { chargeRedirectPath } from "../cash";
 import { adminErrorMessage, type FormState } from "../errors";
+import { getChargedAppointmentIds, isCashEnabled } from "../queries";
 import { requireAdmin } from "../session";
 import { APPOINTMENT_STATUSES, canTransition } from "../status";
 
 const statusInput = z.object({ id: z.guid(), to: z.enum(APPOINTMENT_STATUSES) });
 
-export type StatusResult = { ok: true } | { ok: false; error: string };
+/** `redirectTo`: al terminar una cita, la caja con esa cita lista para cobrar (solo dueño). */
+export type StatusResult = { ok: true; redirectTo?: string } | { ok: false; error: string };
 
 /** Cambio de estado a un clic. La transición se valida aquí y otra vez en SQL. */
 export async function changeAppointmentStatus(id: string, to: string): Promise<StatusResult> {
@@ -22,11 +25,11 @@ export async function changeAppointmentStatus(id: string, to: string): Promise<S
 
   const { data: current } = await ctx.db
     .from("appointments")
-    .select("status")
+    .select("status, start_at")
     .eq("tenant_id", ctx.tenant.id)
     .eq("id", parsed.data.id)
     .maybeSingle();
-  const from = z.object({ status: z.enum(APPOINTMENT_STATUSES) }).safeParse(current);
+  const from = z.object({ status: z.enum(APPOINTMENT_STATUSES), start_at: z.string() }).safeParse(current);
   if (!from.success) return { ok: false, error: "La cita no existe." };
   if (!canTransition(from.data.status, parsed.data.to)) {
     return { ok: false, error: adminErrorMessage({ message: "INVALID_TRANSITION" }) };
@@ -45,6 +48,15 @@ export async function changeAppointmentStatus(id: string, to: string): Promise<S
     return { ok: false, error: adminErrorMessage(error) };
   }
   refresh();
+
+  // La caja es solo del dueño y puede estar desactivada; una cita ya cobrada no se vuelve a cobrar.
+  if (parsed.data.to === "completed" && ctx.isOwner && (await isCashEnabled(ctx))) {
+    const charged = await getChargedAppointmentIds(ctx, [parsed.data.id]);
+    if (!charged.has(parsed.data.id)) {
+      const day = localDate(new Date(from.data.start_at), ctx.tenant.timezone);
+      return { ok: true, redirectTo: chargeRedirectPath(ctx.href("/caja"), day, parsed.data.id) };
+    }
+  }
   return { ok: true };
 }
 
