@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cashRange, computeCommissions, parseCashView, shiftCashDate, summarizeMovements } from "../cash";
+import { cashRange, chargeRedirectPath, computeCommissions, parseCashView, shiftCashDate, summarizeMovements } from "../cash";
 
 describe("corte de caja", () => {
   it("calcula el rango de día, semana y mes", () => {
@@ -47,5 +47,13 @@ describe("corte de caja", () => {
     );
     expect(rows[0]).toMatchObject({ staffId: "a", appointments: 2, sales: 600, commission: 240 });
     expect(rows[1]).toMatchObject({ staffId: "b", commission: 50 });
+  });
+});
+
+describe("redirección a caja", () => {
+  it("apunta al día de la cita con la cita marcada para cobrar", () => {
+    const id = "aaaaaaaa-0000-0000-0000-0000000000e1";
+    expect(chargeRedirectPath("/admin/caja", "2026-12-03", id)).toBe(`/admin/caja?vista=dia&fecha=2026-12-03&cobrar=${id}`);
+    expect(chargeRedirectPath("/s/demo/admin/caja", "2026-12-03", id)).toMatch(/^\/s\/demo\/admin\/caja\?/);
   });
 });

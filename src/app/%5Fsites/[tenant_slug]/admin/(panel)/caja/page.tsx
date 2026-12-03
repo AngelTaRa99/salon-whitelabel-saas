@@ -20,7 +20,7 @@ import { requireAdmin } from "@/lib/admin/session";
 import { formatPrice, formatTime } from "@/lib/booking/format";
 import { localDate } from "@/lib/booking/time";
 
-type Props = { searchParams: Promise<{ fecha?: string; vista?: string }> };
+type Props = { searchParams: Promise<{ fecha?: string; vista?: string; cobrar?: string }> };
 
 const VIEW_LABELS: Record<CashView, string> = { dia: "Día", semana: "Semana", mes: "Mes" };
 
@@ -50,6 +50,8 @@ export default async function CashPage({ searchParams }: Props) {
     completed.map((a) => a.id),
   );
   const pending = completed.filter((a) => !charged.has(a.id));
+  // Cita recién terminada desde la agenda: se resalta para cobrarla de inmediato.
+  const highlightId = pending.some((a) => a.id === sp.cobrar) ? sp.cobrar : undefined;
   const summary = summarizeMovements(movements);
   const commissions = computeCommissions(
     appointments,
@@ -115,7 +117,10 @@ export default async function CashPage({ searchParams }: Props) {
           <CardTitle>Citas terminadas por cobrar ({pending.length})</CardTitle>
           <ul className="divide-y divide-border">
             {pending.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+              <li
+                key={a.id}
+                className={`flex flex-wrap items-center justify-between gap-3 py-2 ${a.id === highlightId ? "-mx-2 rounded-md bg-primary/10 px-2 ring-2 ring-primary" : ""}`}
+              >
                 <div className="min-w-0">
                   <p className="truncate font-medium">
                     {a.serviceName} — {a.customerName}
@@ -125,7 +130,7 @@ export default async function CashPage({ searchParams }: Props) {
                     {formatTime(a.start, tz)} · {a.staffName} · {formatPrice(a.totalPrice)}
                   </p>
                 </div>
-                <ChargeForm id={a.id} defaultAmount={a.totalPrice} />
+                <ChargeForm id={a.id} defaultAmount={a.totalPrice} autoFocus={a.id === highlightId} />
               </li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ export function StatusButtons({
   status: AppointmentStatus;
   compact?: boolean;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const actions = statusActions(status);
@@ -27,6 +29,7 @@ export function StatusButtons({
     startTransition(async () => {
       const res = await changeAppointmentStatus(id, to);
       if (!res.ok) setError(res.error);
+      else if (res.redirectTo) router.push(res.redirectTo);
     });
   }
 

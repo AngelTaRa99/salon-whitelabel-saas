@@ -98,3 +98,9 @@ export function computeCommissions(
     })
     .sort((a, b) => b.commission - a.commission || a.staffName.localeCompare(b.staffName));
 }
+
+/** Ruta de la caja con la cita recién terminada lista para cobrar (en el día de esa cita). */
+export function chargeRedirectPath(cashHref: string, localDay: string, appointmentId: string): string {
+  const q = new URLSearchParams({ vista: "dia", fecha: localDay, cobrar: appointmentId });
+  return `${cashHref}?${q.toString()}`;
+}
