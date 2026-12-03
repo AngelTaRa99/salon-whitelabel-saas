@@ -23,11 +23,12 @@ Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `su
 4. `supabase/migrations/20261205000000_sprint4_cash_superadmin.sql`
 5. `supabase/migrations/20261206000000_sprint5_branding.sql` (logo, bucket `branding` y políticas de Storage)
 6. `supabase/migrations/20261207000000_sprint6_confirmacion_cliente.sql` (confirmación de la cita por enlace)
+7. `supabase/migrations/20261208000000_sprint7_agenda_realtime.sql` (agenda en vivo: publica `appointments` en Realtime)
 
 Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
 
 Detalles y cambios respecto al plan: [docs/sql-review.md](docs/sql-review.md).
-Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql`, `supabase/tests/public_booking.sql` y `supabase/tests/admin_operations.sql` `supabase/tests/cash_superadmin.sql`, `supabase/tests/branding.sql` y `supabase/tests/confirmation.sql`. Para correrlas en un PostgreSQL local usa `supabase/tests/supabase_stub.sql`.
+Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql`, `supabase/tests/public_booking.sql` y `supabase/tests/admin_operations.sql` `supabase/tests/cash_superadmin.sql`, `supabase/tests/branding.sql` `supabase/tests/confirmation.sql` y `supabase/tests/realtime.sql`. Para correrlas en un PostgreSQL local usa `supabase/tests/supabase_stub.sql`.
 
 ## Portal público de reservas (Sprint 2)
 

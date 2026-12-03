@@ -159,3 +159,9 @@ Migración `supabase/migrations/20261207000000_sprint6_confirmacion_cliente.sql`
 - `issue_confirmation_token()` (solo panel): valida que la cita sea del tenant del usuario y esté pendiente; vence al empezar la cita o a los 7 días; conserva los 5 tokens más recientes por cita.
 - `confirmation_by_token()` (anon): exige que el token sea del tenant de la petición; token inexistente y de otro salón dan el mismo `invalid`. Solo cambia `pending` a `confirmed`, es idempotente y devuelve únicamente servicio, especialista y hora de esa cita. Con `p_confirm = false` no cambia nada, para que las vistas previas de WhatsApp no confirmen solas.
 
+
+## Sprint 7: agenda en tiempo real
+
+Migración `supabase/migrations/20261208000000_sprint7_agenda_realtime.sql`. Prueba: `supabase/tests/realtime.sql`.
+- `appointments` se agrega a la publicación `supabase_realtime` y usa `REPLICA IDENTITY FULL` (el aviso "cita confirmada" necesita el estado anterior).
+- El panel abre un solo canal por pestaña (`agenda:<tenant_id>`, filtro `tenant_id=eq.<id>`), con el JWT del usuario: Realtime aplica RLS, así que un salón nunca recibe eventos de otro.
