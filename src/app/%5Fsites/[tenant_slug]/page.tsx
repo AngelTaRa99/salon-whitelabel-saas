@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { BookingFlow, type DayOption } from "@/components/booking/booking-flow";
@@ -5,6 +6,9 @@ import { BOOKING_DAYS_AHEAD } from "@/lib/booking/availability";
 import { getBookingCatalog } from "@/lib/booking/catalog";
 import { LOCALE } from "@/lib/booking/format";
 import { addDays, localDate, zonedMinutesToUtc } from "@/lib/booking/time";
+import { getLegalInfo } from "@/lib/legal/queries";
+import { privacyNoticeShort } from "@/lib/legal/templates";
+import { TENANT_BASE_HEADER } from "@/lib/tenant/headers";
 import { resolveTenant } from "@/lib/tenant/resolve";
 
 type Props = { params: Promise<{ tenant_slug: string }> };
@@ -17,10 +21,20 @@ export default async function TenantBookingPage({ params }: Props) {
 
   const catalog = await getBookingCatalog(tenant.id);
   const days = buildDays(tenant.timezone);
+  const legalInfo = await getLegalInfo(tenant.id);
+  const base = (await headers()).get(TENANT_BASE_HEADER) ?? "";
+  const legalBase = base.startsWith("/s/") ? base : "";
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col">
-      <BookingFlow tenantName={tenant.name} logoUrl={tenant.logoUrl} catalog={catalog} days={days} />
+      <BookingFlow
+        tenantName={tenant.name}
+        logoUrl={tenant.logoUrl}
+        catalog={catalog}
+        days={days}
+        legalBase={legalBase}
+        privacySummary={legalInfo ? privacyNoticeShort(legalInfo) : null}
+      />
     </main>
   );
 }

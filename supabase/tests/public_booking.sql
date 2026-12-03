@@ -28,7 +28,7 @@ CREATE FUNCTION pg_temp.try_book(
   p_phone TEXT DEFAULT '55 1234 5678', p_name TEXT DEFAULT 'Cliente'
 ) RETURNS TEXT LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM * FROM public.book_appointment(p_tenant, p_service, p_staff, p_start, p_name, p_phone);
+  PERFORM * FROM public.book_appointment(p_tenant, p_service, p_staff, p_start, p_name, p_phone, p_legal_version => public.current_legal_version());
   RETURN 'OK';
 EXCEPTION WHEN raise_exception THEN
   RETURN SQLERRM;
@@ -68,7 +68,7 @@ BEGIN
   END;
 
   -- Reserva válida: precio y fin salen del servicio (45 + 15 buffer).
-  SELECT * INTO r FROM book_appointment(t_a, svc, ana, pg_temp.at_local('10:00'), 'Cliente Uno', '55-1234-5678', 'C1@Mail.com');
+  SELECT * INTO r FROM book_appointment(t_a, svc, ana, pg_temp.at_local('10:00'), 'Cliente Uno', '55-1234-5678', 'C1@Mail.com', p_legal_version => current_legal_version());
   IF r.total_price <> 250 THEN RAISE EXCEPTION 'precio esperado 250, fue %', r.total_price; END IF;
   IF r.end_at - r.start_at <> interval '60 minutes' THEN RAISE EXCEPTION 'duración esperada 60 min, fue %', r.end_at - r.start_at; END IF;
   IF r.staff_name <> 'Ana' OR r.service_name <> 'Corte' THEN RAISE EXCEPTION 'resumen incorrecto'; END IF;

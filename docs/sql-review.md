@@ -165,3 +165,16 @@ Migración `supabase/migrations/20261207000000_sprint6_confirmacion_cliente.sql`
 Migración `supabase/migrations/20261208000000_sprint7_agenda_realtime.sql`. Prueba: `supabase/tests/realtime.sql`.
 - `appointments` se agrega a la publicación `supabase_realtime` y usa `REPLICA IDENTITY FULL` (el aviso "cita confirmada" necesita el estado anterior).
 - El panel abre un solo canal por pestaña (`agenda:<tenant_id>`, filtro `tenant_id=eq.<id>`), con el JWT del usuario: Realtime aplica RLS, así que un salón nunca recibe eventos de otro.
+
+## Sprint 8: aviso de privacidad, términos y consentimiento
+
+Migración `supabase/migrations/20261209000000_sprint8_legal_consentimiento.sql`. Prueba: `supabase/tests/legal.sql`.
+
+- `book_appointment()` cambia de firma (dos parámetros nuevos: `p_legal_version`, `p_consent_reminders`) y la firma anterior se **borra**, para que no quede una puerta pública que reserve sin consentimiento. Sin la versión legal vigente lanza `CONSENT_REQUIRED`. En la misma transacción de la cita escribe tres filas en `consents` (aviso, términos, recordatorios por correo; este último solo es `accepted` si hubo correo). Una reserva que falla (`SLOT_TAKEN`, etc.) no deja consentimientos.
+- `legal_versions` y `consents`: RLS activo y sin grants (anon y authenticated no leen ni escriben). `consents` tiene FK compuesta `(customer_id, tenant_id)` y `(appointment_id, tenant_id)`: no apunta a datos de otro salón.
+- `tenant_legal_info()` (anon, `SECURITY DEFINER`): devuelve solo los datos que ya van en el aviso (nombre del salón, razón social, domicilio, correo de privacidad); nada para salones suspendidos.
+- `tenants.legal_*`: el dueño las edita por el `GRANT UPDATE` de columnas y la política existente del dueño; el personal y otros salones no. `service_terms_*` no se editan directo: solo con `accept_service_terms()` (dueño, versión vigente, hora del servidor).
+- `anonymize_customer()` (dueño): borra nombre, teléfono, correo y notas del cliente y de sus citas, invalida sus enlaces de confirmación y conserva citas, caja y la prueba de consentimiento. El teléfono queda como `ELIMINADO-<id>`, único y no reutilizable por el portal.
+- Desviación del plan: los textos legales viven en el código (`src/lib/legal/templates.ts`, versionados con git) y no en una tabla `legal_documents`. Evita guardar y renderizar texto editable en la base (riesgo de inyección) y el versionado ya lo da git; la base solo conoce la versión (`legal_versions`).
+- Para cambiar un texto: subir `LEGAL_VERSION` (`src/lib/legal/version.ts`) y agregar esa versión en una migración nueva; hasta entonces los clientes con la página abierta reciben "recarga la página".
+

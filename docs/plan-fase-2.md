@@ -125,6 +125,8 @@ Cada migración con su archivo de prueba en `supabase/tests/` y su sección en `
 
 ## Migración `sprint8_legal_consentimiento` (Sprint 8)
 
+> Implementado con una desviación: los textos legales viven en el código (`src/lib/legal/templates.ts`) y la base solo guarda las versiones (`legal_versions`); no hay tabla `legal_documents`. Ver `docs/sql-review.md`.
+
 ```sql
 -- Datos del responsable (el salón) para el aviso de privacidad
 ALTER TABLE tenants
