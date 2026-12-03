@@ -11,8 +11,7 @@ export const LEGAL_VERSION = "2026-12-v1";
 export const LEGAL_VERSION_DATE = "4 de diciembre de 2026";
 
 /**
- * El recordatorio por correo se construye en el Sprint 10. Hasta entonces la casilla
- * de "quiero recordatorios" no se muestra (no se pide permiso para algo que aún no existe).
- * Se cambia a true junto con el envío real.
+ * Muestra la casilla "quiero recordatorios por correo" al reservar. El envío existe desde el
+ * Sprint 10; el salón decide si lo enciende en su panel (tenants.reminders_email_enabled).
  */
-export const REMINDER_OPT_IN_VISIBLE = false;
+export const REMINDER_OPT_IN_VISIBLE = true;

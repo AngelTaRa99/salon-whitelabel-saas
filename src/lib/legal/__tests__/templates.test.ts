@@ -103,7 +103,7 @@ describe("consentimiento al reservar", () => {
     expect(consentInput.parse({ acceptedTerms: true, remindersEmail: true }).remindersEmail).toBe(true);
   });
 
-  it("la casilla de recordatorios sigue oculta hasta que exista el envío (Sprint 10)", () => {
-    expect(REMINDER_OPT_IN_VISIBLE).toBe(false);
+  it("la casilla de recordatorios ya se muestra (el envío existe desde el Sprint 10)", () => {
+    expect(REMINDER_OPT_IN_VISIBLE).toBe(true);
   });
 });

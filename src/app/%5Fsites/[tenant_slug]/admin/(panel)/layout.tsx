@@ -21,6 +21,7 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
           { href: ctx.href("/servicios"), label: "Servicios", segment: "servicios" },
           { href: ctx.href("/personal"), label: "Personal", segment: "personal" },
           { href: ctx.href("/marca"), label: "Marca", segment: "marca" },
+          { href: ctx.href("/recordatorios"), label: "Recordatorios", segment: "recordatorios" },
           { href: ctx.href("/legal"), label: pendingLegal ? "Legal •" : "Legal", segment: "legal" },
         ]
       : []),
