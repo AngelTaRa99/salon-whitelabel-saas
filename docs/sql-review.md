@@ -38,3 +38,33 @@ La migración `supabase/migrations/20261202000000_sprint1_core_schema.sql` parte
 
 El plan pide `middleware.ts`. En Next.js 16 esa convención está deprecada y se llama `proxy.ts` (misma función, runtime Node). Se implementó como `src/proxy.ts`.
 Además, la carpeta es `src/app/%5Fsites/` porque en el App Router las carpetas con `_` son privadas y no enrutables; `%5F` es el `_` codificado y la URL interna sigue siendo `/_sites/[tenant_slug]`.
+
+---
+
+# Sprint 2: reserva pública
+
+Migración `supabase/migrations/20261203000000_sprint2_public_booking.sql`. Prueba: `supabase/tests/public_booking.sql`.
+
+## Qué agrega
+
+| Cambio | Por qué |
+|---|---|
+| `book_appointment()` (SECURITY DEFINER, `search_path` vacío, solo `EXECUTE` para anon/authenticated) | Cierra el pendiente #3 del Sprint 1. anon sigue sin `INSERT` en `customers`/`appointments`; solo puede reservar por esta función. |
+| Precio y hora de fin calculados en SQL desde `services` | El cliente no puede fijar `total_price` ni alargar/acortar la cita. |
+| Servicio activo, staff activo que presta el servicio, todo del mismo tenant | Evita citas con servicio o staff de otro salón (además de las FKs compuestas). |
+| Validación de horario laboral en la zona horaria del tenant | La constraint de exclusión no sabe de horarios. |
+| Validación contra `time_blocks` | La constraint de exclusión no cubre bloqueos (pendiente del Sprint 1). |
+| `end_at = inicio + duración + buffer` | El buffer queda dentro de `prevent_staff_overbooking`, así nadie reserva encima del tiempo de limpieza. En la agenda (Sprint 3) la cita se verá con el buffer incluido. |
+| `exclusion_violation` → `SLOT_TAKEN` | Dos personas reservando el mismo horario a la vez: una gana y la otra recibe un mensaje claro. |
+| Ventana de reserva: futuro y máximo 60 días | Evita citas en el pasado o a años. |
+| Anti-spam: máx. 3 citas futuras activas por teléfono y 30 reservas públicas por hora por tenant | Límite que no depende de la app (la función es llamable directo por la API). La app suma un límite por IP en memoria. |
+| Cliente reutilizado por teléfono, sin sobrescribir sus datos | Un anónimo no puede editar la ficha de un cliente existente. |
+| `tenants.whatsapp_phone` (+ `GRANT UPDATE` al owner) y en `resolve_tenant()` | Destino del botón `wa.me` del paso 4. |
+| `services.category` | Filtro por categorías del paso 1. |
+| `appointments.source` (`public`/`admin`) | Para el límite por tenant y para distinguir reservas en línea en el panel. |
+
+## Pendiente
+
+- **CAPTCHA** (Turnstile, gratis en Cloudflare) en Sprint 5: hoy el límite es por teléfono/tenant/IP, pero alguien con muchos teléfonos falsos podría llenar la agenda hasta el tope por hora.
+- **Moneda por tenant**: el portal formatea en MXN.
+- Los slots se generan cada `duración + buffer` desde la hora de entrada (como dice el plan). Si una cita manual queda desfasada, puede quedar un hueco sin ofrecer; se puede cambiar a pasos fijos (ej. 15 min) si el piloto lo pide.

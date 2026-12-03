@@ -1,18 +1,46 @@
-import { Button } from "@/components/ui/button";
+import { notFound } from "next/navigation";
+
+import { BookingFlow, type DayOption } from "@/components/booking/booking-flow";
+import { BOOKING_DAYS_AHEAD } from "@/lib/booking/availability";
+import { getBookingCatalog } from "@/lib/booking/catalog";
+import { LOCALE } from "@/lib/booking/format";
+import { addDays, localDate, zonedMinutesToUtc } from "@/lib/booking/time";
 import { resolveTenant } from "@/lib/tenant/resolve";
 
 type Props = { params: Promise<{ tenant_slug: string }> };
 
-// Placeholder de Sprint 1: el portal de reservas de 4 pasos llega en Sprint 2.
-export default async function TenantHomePage({ params }: Props) {
+/** Portal público de reservas: flujo móvil de 4 pasos (plan, sección 4). */
+export default async function TenantBookingPage({ params }: Props) {
   const { tenant_slug } = await params;
   const tenant = await resolveTenant({ slug: tenant_slug });
+  if (!tenant) notFound();
+
+  const catalog = await getBookingCatalog(tenant.id);
+  const days = buildDays(tenant.timezone);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-6 p-6 text-center">
-      <h1 className="text-3xl font-semibold">{tenant?.name}</h1>
-      <p className="text-muted-foreground">Zona horaria: {tenant?.timezone}</p>
-      <Button size="lg">Reservar cita</Button>
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col">
+      <BookingFlow tenantName={tenant.name} catalog={catalog} days={days} />
     </main>
   );
+}
+
+function buildDays(timeZone: string): DayOption[] {
+  const today = localDate(new Date(), timeZone);
+  const weekday = new Intl.DateTimeFormat(LOCALE, { timeZone, weekday: "short" });
+  const month = new Intl.DateTimeFormat(LOCALE, { timeZone, month: "short" });
+  const long = new Intl.DateTimeFormat(LOCALE, { timeZone, weekday: "long", day: "numeric", month: "long" });
+
+  return Array.from({ length: BOOKING_DAYS_AHEAD + 1 }, (_, i) => {
+    const date = addDays(today, i);
+    // Mediodía local: evita saltos de día por cambios de horario.
+    const noon = zonedMinutesToUtc(date, 12 * 60, timeZone);
+    return {
+      date,
+      weekday: i === 0 ? "Hoy" : i === 1 ? "Mañana" : weekday.format(noon).replace(".", ""),
+      day: Number(date.slice(8, 10)),
+      month: month.format(noon).replace(".", ""),
+      longLabel: long.format(noon),
+    };
+  });
 }
