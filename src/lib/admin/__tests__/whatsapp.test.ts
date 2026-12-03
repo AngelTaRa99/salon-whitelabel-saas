@@ -23,7 +23,16 @@ describe("whatsapp del panel", () => {
   it("cambia el mensaje según el estado", () => {
     const base = { tenantName: "Salón", customerName: "Ana López", serviceName: "Corte", staffName: "Carlos", when: "lunes 10:00" };
     expect(appointmentMessage({ ...base, status: "pending" })).toContain("¿Nos confirmas");
+    expect(appointmentMessage({ ...base, status: "pending" })).not.toContain("http");
     expect(appointmentMessage({ ...base, status: "confirmed" })).toContain("Hola Ana,");
     expect(appointmentMessage({ ...base, status: "cancelled" })).toContain("cancelada");
+  });
+
+  it("incluye el enlace de confirmación solo en citas pendientes", () => {
+    const base = { tenantName: "Salón", customerName: "Ana López", serviceName: "Corte", staffName: "Carlos", when: "lunes 10:00" };
+    const confirmUrl = "https://salon.example.com/confirmar/abc";
+    expect(appointmentMessage({ ...base, status: "pending", confirmUrl })).toContain(confirmUrl);
+    expect(appointmentMessage({ ...base, status: "confirmed", confirmUrl })).not.toContain(confirmUrl);
+    expect(appointmentMessage({ ...base, status: "cancelled", confirmUrl })).not.toContain(confirmUrl);
   });
 });

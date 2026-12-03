@@ -8,6 +8,13 @@ export function formatDayLong(date: string, timeZone: string): string {
   );
 }
 
+/** "diciembre de 2026" para el mes de una fecha local YYYY-MM-DD. */
+export function formatMonth(date: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(LOCALE, { timeZone, month: "long", year: "numeric" }).format(
+    zonedMinutesToUtc(date, 12 * 60, timeZone),
+  );
+}
+
 /** "jue 3" para encabezados compactos. */
 export function formatDayShort(date: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, { timeZone, weekday: "short", day: "numeric" })
