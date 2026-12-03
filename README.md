@@ -20,6 +20,7 @@ Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `su
 1. `supabase/migrations/20261202000000_sprint1_core_schema.sql`
 2. `supabase/migrations/20261203000000_sprint2_public_booking.sql`
 3. `supabase/migrations/20261204000000_sprint3_admin.sql`
+4. `supabase/migrations/20261205000000_sprint4_cash_superadmin.sql`
 
 Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
 
@@ -62,3 +63,10 @@ Mientras no haya dominio propio con subdominios comodín (por ejemplo en `*.verc
 
 En Project Settings → Environment Variables define `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `NEXT_ROOT_DOMAIN` (en Production y Preview; el dominio raíz solo se lee en el servidor, no necesita `NEXT_PUBLIC_`) y vuelve a desplegar: las variables `NEXT_PUBLIC_*` se incrustan al compilar. Sin ellas el sitio responde 500 con el mensaje "Configuración incompleta".
 El tema (`--primary-color`, `--secondary-color`, `--accent-color`) se inyecta desde `tenants.brand_colors` en `TenantThemeProvider`.
+
+## Despliegue, piloto y hardening (Sprint 5)
+
+- [docs/despliegue.md](docs/despliegue.md): DNS en Cloudflare y comodín en Vercel.
+- [docs/piloto.md](docs/piloto.md): onboarding del salón piloto y lista de prueba de humo.
+- `scripts/concurrency-test.mjs`: N reservas simultáneas al mismo horario; debe confirmarse solo una.
+- Cabeceras de seguridad en `next.config.ts` y páginas globales de 404, error y carga.
