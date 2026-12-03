@@ -15,9 +15,23 @@ Scripts: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
 ## Base de datos
 
-Aplica `supabase/migrations/*.sql` en tu proyecto de Supabase (SQL Editor o `supabase db push`).
+Aplica las migraciones **en orden** en tu proyecto de Supabase (SQL Editor o `supabase db push`):
+
+1. `supabase/migrations/20261202000000_sprint1_core_schema.sql`
+2. `supabase/migrations/20261203000000_sprint2_public_booking.sql`
+
+Para probar el portal, corre también `supabase/seed.sql` (crea `salon-demo` con 2 especialistas, 4 servicios y horarios).
+
 Detalles y cambios respecto al plan: [docs/sql-review.md](docs/sql-review.md).
-Prueba de aislamiento RLS: `supabase/tests/rls_isolation.sql`.
+Pruebas SQL (corren en una transacción y se revierten): `supabase/tests/rls_isolation.sql` y `supabase/tests/public_booking.sql`.
+
+## Portal público de reservas (Sprint 2)
+
+`http://salon-demo.localhost:3000` muestra el flujo móvil de 4 pasos: servicio (filtrable por categoría) → especialista o "Cualquiera disponible" → fecha y hora → datos y confirmación, con botón a WhatsApp (`wa.me`) si el salón tiene `tenants.whatsapp_phone`.
+
+- `src/lib/booking/slots.ts`: `calculateAvailableSlots()` (sección 6 del plan), función pura con pruebas.
+- `src/lib/booking/actions.ts`: Server Actions `fetchSlots` y `createBooking`. El tenant sale del header del proxy, nunca del cliente.
+- `book_appointment()` en SQL: única vía para que un visitante anónimo cree una cita. Valida servicio, staff, horario, bloqueos y límites; el precio sale del servicio.
 
 ## Multi-tenant
 
