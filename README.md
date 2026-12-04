@@ -74,6 +74,8 @@ El tema (`--primary-color`, `--secondary-color`, `--accent-color`) se inyecta de
 
 - [docs/despliegue.md](docs/despliegue.md): DNS en Cloudflare y comodín en Vercel.
 - [docs/piloto.md](docs/piloto.md): onboarding del salón piloto y lista de prueba de humo.
+- [docs/recordatorios.md](docs/recordatorios.md): puesta en marcha de los recordatorios por correo (Resend, pg_cron).
+- [docs/runbook.md](docs/runbook.md): qué hacer si falla el cron, Resend o Supabase.
 - `scripts/concurrency-test.mjs`: N reservas simultáneas al mismo horario; debe confirmarse solo una.
 - Cabeceras de seguridad en `next.config.ts` y páginas globales de 404, error y carga.
 
