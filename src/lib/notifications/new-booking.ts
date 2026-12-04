@@ -88,6 +88,10 @@ export async function notifyNewBooking(deps: NotifyDeps, notice: NewBookingNotic
   } catch {
     return { sent: 0, failed: 1 };
   }
+  if (list.length === 0) {
+    console.warn("aviso de cita nueva: sin destinatarios (¿dueño o especialista sin correo válido o inactivo?)");
+    return out;
+  }
   const mail = renderNewBookingEmail(notice);
   for (const r of list) {
     const input: SendInput = { ...deps.config, to: r.email, idempotencyKey: deps.key(r.email), ...mail };
@@ -99,8 +103,10 @@ export async function notifyNewBooking(deps: NotifyDeps, notice: NewBookingNotic
         res = { kind: "retry", error: "internal" };
       }
     }
-    if (res.kind === "sent") out.sent++;
-    else {
+    if (res.kind === "sent") {
+      out.sent++;
+      console.info("aviso de cita nueva enviado", { providerId: res.providerId });
+    } else {
       out.failed++;
       console.error("aviso de cita nueva no enviado", { reason: res.error });
     }

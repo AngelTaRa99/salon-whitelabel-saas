@@ -17,13 +17,20 @@ export async function notifyNewBookingForReal(args: {
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.REMINDER_FROM_EMAIL;
-  if (!apiKey || !from || !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (!apiKey || !from || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    console.warn("aviso de cita nueva omitido: falta RESEND_API_KEY, REMINDER_FROM_EMAIL o SUPABASE_SERVICE_ROLE_KEY");
+    return;
+  }
   const db = createServiceClient();
   await notifyNewBooking(
     {
       async recipients() {
         const { data, error } = await db.rpc("booking_notice_recipients", { p_tenant_id: args.tenantId, p_staff_id: args.staffId });
-        if (error) throw new Error("booking_notice_recipients falló");
+        if (error) {
+          // ¿Corriste la migración del Sprint 11? "Could not find the function" = falta.
+          console.error("aviso de cita nueva: booking_notice_recipients falló", { code: error.code, message: error.message });
+          throw new Error("booking_notice_recipients falló");
+        }
         return (data ?? []) as Recipient[];
       },
       send: (input) => sendEmail(input),
