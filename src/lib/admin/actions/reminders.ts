@@ -12,6 +12,12 @@ export async function setRemindersEmail(_prev: FormState, form: FormData): Promi
   const { error } = await ctx.db.rpc("set_reminders_email", { p_enabled: enabled });
   if (error) {
     if (error.message === "LEGAL_INCOMPLETE") return { error: "Primero completa tus datos legales (nombre, domicilio y correo de privacidad)." };
+    // Sin esta función la migración del Sprint 10 no se aplicó (o la API aún no recargó el esquema).
+    if (error.code === "PGRST202" || error.code === "42883") {
+      console.error("set_reminders_email no existe", { code: error.code });
+      return { error: "Falta aplicar la migración de recordatorios (20261211000000_sprint10_recordatorios.sql) en Supabase." };
+    }
+    console.error("set_reminders_email falló", { code: error.code, message: error.message });
     return { error: adminErrorMessage(error) };
   }
   revalidatePath(ctx.href("/recordatorios"));
