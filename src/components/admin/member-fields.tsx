@@ -35,14 +35,8 @@ export function MemberFields({ member, isSelf = false }: { member?: StaffMember;
           />
         </Field>
       </div>
-      {isSelf ? (
-        <input type="hidden" name="is_active" value="on" />
-      ) : (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="is_active" defaultChecked={member?.isActive ?? true} className="size-4" />
-          Activo (recibe citas y puede entrar al panel)
-        </label>
-      )}
+      {/* El estado (activo / de baja) se cambia con "Dar de baja" y "Reactivar" en la ficha, no aquí. */}
+      <input type="hidden" name="is_active" value={isSelf || (member?.isActive ?? true) ? "on" : ""} />
     </>
   );
 }

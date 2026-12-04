@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ActionForm } from "@/components/admin/action-form";
+import { ReassignCard } from "@/components/admin/reassign-card";
 import { appointmentWhatsApp } from "@/components/admin/appointment-card";
 import { StatusButtons } from "@/components/admin/status-buttons";
 import { Badge, Card } from "@/components/ui/card";
@@ -37,6 +38,7 @@ export default async function AppointmentPage({ params }: Props) {
       <Link href={`${ctx.href()}?date=${localDate(a.start, tz)}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> Agenda
       </Link>
+      {ctx.isOwner ? <ReassignCard ctx={ctx} appointment={a} /> : null}
 
       <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">

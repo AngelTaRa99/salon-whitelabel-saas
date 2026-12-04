@@ -8,7 +8,8 @@ import { requireAdmin } from "@/lib/admin/session";
 
 export default async function StaffPage() {
   const ctx = await requireAdmin({ ownerOnly: true });
-  const staff = await getStaff(ctx);
+  // Activos primero; los dados de baja al final (se conservan por el historial).
+  const staff = (await getStaff(ctx)).sort((a, b) => Number(b.isActive) - Number(a.isActive));
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
@@ -32,7 +33,7 @@ export default async function StaffPage() {
               </div>
               <div className="flex shrink-0 gap-1">
                 {!m.hasAccount ? <Badge className="border-amber-300 bg-amber-50 text-amber-900">Sin acceso</Badge> : null}
-                {!m.isActive ? <Badge className="border-zinc-300 text-zinc-500">Inactivo</Badge> : null}
+                {!m.isActive ? <Badge className="border-zinc-300 text-zinc-500">De baja</Badge> : null}
               </div>
             </Link>
           </li>
