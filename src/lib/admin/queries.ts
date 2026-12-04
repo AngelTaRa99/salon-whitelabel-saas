@@ -105,6 +105,21 @@ export async function getAppointment(ctx: AdminContext, id: string): Promise<Age
   return data ? toAppointment(appointmentRow.parse(data)) : null;
 }
 
+/** Citas futuras (pendientes o confirmadas) de un especialista: las que hay que reasignar o cancelar al dar de baja. */
+export async function getUpcomingStaffAppointments(ctx: AdminContext, staffId: string): Promise<AgendaAppointment[]> {
+  const { data, error } = await ctx.db
+    .from("appointments")
+    .select(APPOINTMENT_SELECT)
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("staff_id", staffId)
+    .in("status", ["pending", "confirmed"])
+    .gte("start_at", new Date().toISOString())
+    .order("start_at")
+    .limit(100);
+  if (error) throw new Error(`No se pudieron cargar las citas futuras: ${error.message}`);
+  return appointmentRow.array().parse(data ?? []).map(toAppointment);
+}
+
 export async function getCustomerAppointments(ctx: AdminContext, customerId: string): Promise<AgendaAppointment[]> {
   const { data, error } = await ctx.db
     .from("appointments")

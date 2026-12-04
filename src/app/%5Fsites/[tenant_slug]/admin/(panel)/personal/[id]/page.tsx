@@ -6,11 +6,11 @@ import { ActionForm } from "@/components/admin/action-form";
 import { MemberFields } from "@/components/admin/member-fields";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { setStaffServices, setWorkingHours, updateStaffMember } from "@/lib/admin/actions/staff";
+import { deactivateStaffMember, reactivateStaffMember, setStaffServices, setWorkingHours, updateStaffMember } from "@/lib/admin/actions/staff";
 import { WEEKDAY_NAMES } from "@/lib/admin/format";
-import { getServices, getStaffMember, getStaffServiceIds, getWorkingDays } from "@/lib/admin/queries";
+import { getServices, getStaffMember, getStaffServiceIds, getUpcomingStaffAppointments, getWorkingDays } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/session";
-import { formatDuration } from "@/lib/booking/format";
+import { formatDateTime, formatDuration } from "@/lib/booking/format";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -22,10 +22,11 @@ export default async function EditStaffPage({ params }: Props) {
   const { id } = await params;
   const member = await getStaffMember(ctx, id);
   if (!member) notFound();
-  const [services, serviceIds, hours] = await Promise.all([
+  const [services, serviceIds, hours, upcoming] = await Promise.all([
     getServices(ctx),
     getStaffServiceIds(ctx, member.id),
     getWorkingDays(ctx, member.id),
+    getUpcomingStaffAppointments(ctx, member.id),
   ]);
   const isSelf = member.id === ctx.member.id;
 
@@ -40,6 +41,45 @@ export default async function EditStaffPage({ params }: Props) {
           {member.hasAccount ? "Ya tiene acceso al panel." : "Aún no activa su acceso al panel."}
         </p>
       </div>
+
+      {!member.isActive ? (
+        <Card className="flex flex-col gap-3 border-amber-300 bg-amber-50">
+          <CardTitle>Dado de baja</CardTitle>
+          <p className="text-sm text-amber-900">
+            No puede entrar al panel ni aparece en el portal de reservas. Su historial de citas, caja y comisiones se conserva.
+          </p>
+          <ActionForm action={reactivateStaffMember} submitLabel="Reactivar" variant="outline">
+            <input type="hidden" name="id" value={member.id} />
+          </ActionForm>
+        </Card>
+      ) : null}
+
+      {upcoming.length > 0 ? (
+        <Card className="flex flex-col gap-3">
+          <CardTitle>
+            {upcoming.length} {upcoming.length === 1 ? "cita futura" : "citas futuras"}
+          </CardTitle>
+          {!member.isActive ? (
+            <p className="text-sm font-medium text-amber-900">
+              Esta persona ya no atiende: reasigna cada cita a otro especialista o cancélala.
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Si la das de baja, tendrás que reasignarlas o cancelarlas.</p>
+          )}
+          <ul className="divide-y divide-border text-sm">
+            {upcoming.map((a) => (
+              <li key={a.id}>
+                <Link href={ctx.href(`/citas/${a.id}`)} className="flex items-center justify-between gap-3 py-2 hover:underline">
+                  <span className="first-letter:uppercase">{formatDateTime(a.start, ctx.tenant.timezone)}</span>
+                  <span className="truncate text-muted-foreground">
+                    {a.customerName} · {a.serviceName}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <Card className="flex flex-col gap-3">
         <CardTitle>Datos</CardTitle>
@@ -98,6 +138,24 @@ export default async function EditStaffPage({ params }: Props) {
           </div>
         </ActionForm>
       </Card>
+
+      {member.isActive && !isSelf ? (
+        <Card className="flex flex-col gap-3">
+          <CardTitle>Dar de baja</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Si {member.fullName} renunció, dale de baja en lugar de borrarla: pierde el acceso al panel de inmediato y deja de
+            salir en el portal de reservas, pero se conserva su historial de citas, caja y comisiones. Puedes reactivarla cuando
+            quieras.
+          </p>
+          <ActionForm action={deactivateStaffMember} submitLabel="Dar de baja" variant="outline">
+            <input type="hidden" name="id" value={member.id} />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="confirm" className="size-4" required />
+              Entiendo que ya no podrá entrar ni recibir citas.
+            </label>
+          </ActionForm>
+        </Card>
+      ) : null}
     </div>
   );
 }
