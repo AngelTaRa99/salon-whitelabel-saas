@@ -9,6 +9,7 @@ import { localDate, timeToMinutes, zonedMinutesToUtc } from "@/lib/booking/time"
 import { chargeRedirectPath } from "../cash";
 import { adminErrorMessage, type FormState } from "../errors";
 import { getChargedAppointmentIds, isCashEnabled } from "../queries";
+import { canManageAppointment, NOT_YOUR_APPOINTMENT } from "../permissions";
 import { requireAdmin } from "../session";
 import { APPOINTMENT_STATUSES, canTransition } from "../status";
 
@@ -25,12 +26,17 @@ export async function changeAppointmentStatus(id: string, to: string): Promise<S
 
   const { data: current } = await ctx.db
     .from("appointments")
-    .select("status, start_at")
+    .select("status, start_at, staff_id")
     .eq("tenant_id", ctx.tenant.id)
     .eq("id", parsed.data.id)
     .maybeSingle();
-  const from = z.object({ status: z.enum(APPOINTMENT_STATUSES), start_at: z.string() }).safeParse(current);
+  const from = z
+    .object({ status: z.enum(APPOINTMENT_STATUSES), start_at: z.string(), staff_id: z.string() })
+    .safeParse(current);
   if (!from.success) return { ok: false, error: "La cita no existe." };
+  if (!canManageAppointment({ isOwner: ctx.isOwner, memberId: ctx.member.id }, from.data.staff_id)) {
+    return { ok: false, error: NOT_YOUR_APPOINTMENT };
+  }
   if (!canTransition(from.data.status, parsed.data.to)) {
     return { ok: false, error: adminErrorMessage({ message: "INVALID_TRANSITION" }) };
   }
@@ -90,6 +96,9 @@ export async function createAppointment(_prev: FormState, form: FormData): Promi
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
   const d = parsed.data;
   const tenantId = ctx.tenant.id;
+  if (!canManageAppointment({ isOwner: ctx.isOwner, memberId: ctx.member.id }, d.staffId)) {
+    return { error: "Solo puedes agendar citas a tu nombre." };
+  }
 
   const { data: service } = await ctx.db
     .from("services")
@@ -175,6 +184,17 @@ export async function updateAppointmentNotes(_prev: FormState, form: FormData): 
   const ctx = await requireAdmin();
   const parsed = notesInput.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Las notas admiten hasta 500 caracteres." };
+  const { data: owner } = await ctx.db
+    .from("appointments")
+    .select("staff_id")
+    .eq("tenant_id", ctx.tenant.id)
+    .eq("id", parsed.data.id)
+    .maybeSingle();
+  const row = z.object({ staff_id: z.string() }).safeParse(owner);
+  if (!row.success) return { error: "La cita no existe." };
+  if (!canManageAppointment({ isOwner: ctx.isOwner, memberId: ctx.member.id }, row.data.staff_id)) {
+    return { error: NOT_YOUR_APPOINTMENT };
+  }
   const { error } = await ctx.db
     .from("appointments")
     .update({ notes: parsed.data.notes || null })

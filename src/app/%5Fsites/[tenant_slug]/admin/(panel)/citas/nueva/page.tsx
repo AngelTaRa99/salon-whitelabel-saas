@@ -23,7 +23,9 @@ export default async function NewAppointmentPage({ searchParams }: Props) {
     getServiceLinks(ctx),
     sp.cliente ? getCustomer(ctx, sp.cliente) : Promise.resolve(null),
   ]);
-  const staffOptions = staff.map((s) => ({
+  const staffOptions = staff
+    .filter((s) => ctx.isOwner || s.id === ctx.member.id)
+    .map((s) => ({
     id: s.id,
     fullName: s.fullName,
     serviceIds: links.filter((l) => l.staffId === s.id).map((l) => l.serviceId),
