@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appointmentNotice } from "../realtime";
+import { appointmentNotice, isNewAppointment } from "../realtime";
 
 const tz = "America/Mexico_City";
 const start = "2026-12-10T16:00:00+00:00";
@@ -29,5 +29,13 @@ describe("appointmentNotice", () => {
 
   it("tolera una fecha ausente", () => {
     expect(appointmentNotice({ eventType: "INSERT", new: { status: "pending" }, old: {} }, tz)).toBe("Nueva cita agendada");
+  });
+});
+
+describe("isNewAppointment", () => {
+  it("solo INSERT pendiente o confirmada", () => {
+    expect(isNewAppointment({ eventType: "INSERT", new: { status: "pending" }, old: {} })).toBe(true);
+    expect(isNewAppointment({ eventType: "INSERT", new: { status: "cancelled" }, old: {} })).toBe(false);
+    expect(isNewAppointment({ eventType: "UPDATE", new: { status: "confirmed" }, old: { status: "pending" } })).toBe(false);
   });
 });

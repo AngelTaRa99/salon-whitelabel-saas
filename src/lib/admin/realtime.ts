@@ -21,3 +21,9 @@ export function appointmentNotice(change: AppointmentChange, timeZone: string): 
   }
   return null;
 }
+
+/** ¿Es una cita nueva que merece sonido y notificación del navegador? */
+export function isNewAppointment(change: AppointmentChange): boolean {
+  const status = change.new.status;
+  return change.eventType === "INSERT" && (status === "pending" || status === "confirmed");
+}

@@ -53,3 +53,8 @@ En el panel del dueño: **Recordatorios** → activar. Pide tener completos los 
 - Un envío en `failed` (después de 3 intentos) muestra el motivo corto en `reminder_jobs.last_error` (`resend_422` = dirección o dominio rechazado; `resend_401/403` = API key o dominio; `network` = sin respuesta).
 - Rotar `CRON_SECRET`: cambia Vercel y Vault a la vez. Ojo: los enlaces de baja de correos ya enviados dejan de funcionar (el salón puede dar de baja al cliente manualmente).
 - No se guarda el contenido de los correos ni se registran direcciones en logs.
+
+## Avisos de cita nueva (Sprint 11)
+Cada reserva nueva del portal manda un correo al dueño y al especialista asignado (si es la misma persona, uno solo), usando las mismas variables de Resend (`RESEND_API_KEY`, `REMINDER_FROM_EMAIL`). Requiere aplicar `supabase/migrations/20261212000000_sprint11_avisos_cita_nueva.sql` en el SQL Editor (solo agrega una función). Si falta alguna variable o la migración, la reserva funciona igual y simplemente no sale el aviso. En modo prueba (`onboarding@resend.dev`) Resend solo entrega a tu propio correo.
+
+En el panel, el botón **Activar avisos de cita** (abajo a la derecha de la agenda) enciende sonido y notificación del navegador cuando entra una cita; se recuerda por dispositivo. Solo suena con el panel abierto.

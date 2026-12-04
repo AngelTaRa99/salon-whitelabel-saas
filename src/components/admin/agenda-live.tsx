@@ -1,13 +1,61 @@
 "use client";
 
+import { Bell, BellOff } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 
-import { appointmentNotice, type AppointmentChange } from "@/lib/admin/realtime";
+import { appointmentNotice, isNewAppointment, type AppointmentChange } from "@/lib/admin/realtime";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 const REFRESH_DEBOUNCE_MS = 400;
 const NOTICE_MS = 6000;
+const ALERTS_KEY = "agenda-alerts";
+const ALERTS_EVENT = "agenda-alerts-change";
+
+function subscribeAlerts(cb: () => void) {
+  window.addEventListener(ALERTS_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(ALERTS_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+const readAlerts = () => localStorage.getItem(ALERTS_KEY) === "on";
+
+/** Pitido corto con Web Audio (sin archivos). Falla en silencio si el navegador lo bloquea. */
+function beep() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const tone = (freq: number, at: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + at);
+      osc.stop(ctx.currentTime + at + 0.3);
+    };
+    tone(880, 0);
+    tone(1175, 0.22);
+    setTimeout(() => void ctx.close(), 1000);
+  } catch {
+    // sin audio: el aviso visual sigue funcionando
+  }
+}
+
+function showSystemNotification(text: string) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("Nueva cita", { body: text, tag: "nueva-cita" });
+    }
+  } catch {
+    // algunos navegadores móviles exigen service worker: se ignora
+  }
+}
 
 /**
  * Mantiene la agenda al día: un solo canal Realtime por pestaña, filtrado por salón
@@ -19,7 +67,23 @@ export function AgendaLive({ tenantId, timeZone }: { tenantId: string; timeZone:
   const [, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const alertsOn = useSyncExternalStore(subscribeAlerts, readAlerts, () => false);
+  const alertsRef = useRef(false);
   const timers = useRef<{ refresh?: ReturnType<typeof setTimeout>; notice?: ReturnType<typeof setTimeout> }>({});
+
+  useEffect(() => {
+    alertsRef.current = alertsOn;
+  }, [alertsOn]);
+
+  function toggleAlerts() {
+    const next = !alertsOn;
+    localStorage.setItem(ALERTS_KEY, next ? "on" : "off");
+    window.dispatchEvent(new Event(ALERTS_EVENT));
+    if (next) {
+      beep(); // el gesto del clic desbloquea el audio y confirma que suena
+      if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
+    }
+  }
 
   useEffect(() => {
     const t = timers.current;
@@ -39,6 +103,10 @@ export function AgendaLive({ tenantId, timeZone }: { tenantId: string; timeZone:
         refresh();
         const text = appointmentNotice(payload as unknown as AppointmentChange, timeZone);
         if (text) {
+          if (alertsRef.current && isNewAppointment(payload as unknown as AppointmentChange)) {
+            beep();
+            showSystemNotification(text);
+          }
           setNotice(text);
           clearTimeout(t.notice);
           t.notice = setTimeout(() => setNotice(null), NOTICE_MS);
@@ -79,7 +147,17 @@ export function AgendaLive({ tenantId, timeZone }: { tenantId: string; timeZone:
   }, [tenantId, timeZone, router]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-4" role="status" aria-live="polite">
+    <>
+      <button
+        type="button"
+        onClick={toggleAlerts}
+        aria-pressed={alertsOn}
+        className="fixed bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs shadow"
+      >
+        {alertsOn ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
+        {alertsOn ? "Avisos activados" : "Activar avisos de cita"}
+      </button>
+    <div className="pointer-events-none fixed inset-x-0 bottom-16 z-20 flex flex-col items-center gap-2 px-4" role="status" aria-live="polite">
       {notice ? (
         <p className="pointer-events-auto rounded-md border border-border bg-foreground px-3 py-2 text-sm text-background shadow-lg">
           {notice}
@@ -91,5 +169,6 @@ export function AgendaLive({ tenantId, timeZone }: { tenantId: string; timeZone:
         </p>
       ) : null}
     </div>
+    </>
   );
 }

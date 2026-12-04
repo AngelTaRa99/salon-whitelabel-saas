@@ -1,8 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 
+import { getRootDomain } from "@/lib/env";
+import { notifyNewBookingForReal } from "@/lib/notifications/service";
+import { tenantBaseUrl } from "@/lib/reminders/links";
 import { consentInput } from "@/lib/legal/consent";
 import { LEGAL_VERSION } from "@/lib/legal/version";
 import { createAnonClient } from "@/lib/supabase/anon";
@@ -181,6 +185,28 @@ export async function createBooking(input: BookingInput): Promise<BookingResult>
       price: formatPrice(row.total_price),
       customerName: data.customerName,
     };
+    // Aviso interno al dueño y al especialista, después de responderle al cliente.
+    after(async () => {
+      try {
+        await notifyNewBookingForReal({
+          tenantId: tenant.id,
+          staffId,
+          appointmentKey: `${tenant.id}|${staffId}|${row.start_at}|${data.customerPhone}`,
+          notice: {
+            salonName: tenant.name,
+            serviceName: row.service_name,
+            staffName: row.staff_name,
+            when: summary.when,
+            customerName: data.customerName,
+            customerPhone: data.customerPhone,
+            notes: data.notes || null,
+            panelUrl: `${tenantBaseUrl({ slug: tenant.slug, customDomain: null }, getRootDomain())}/admin`,
+          },
+        });
+      } catch {
+        console.error("aviso de cita nueva falló");
+      }
+    });
     return {
       ok: true,
       serviceName: summary.serviceName,
