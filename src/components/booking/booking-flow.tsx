@@ -8,6 +8,7 @@ import { REMINDER_OPT_IN_VISIBLE } from "@/lib/legal/version";
 import { createBooking, fetchSlots, type BookingResult, type SlotOption } from "@/lib/booking/actions";
 import type { BookingCatalog, PublicService } from "@/lib/booking/catalog";
 import { formatDuration, formatPrice } from "@/lib/booking/format";
+import { clearSaved, consentKey, hasAcceptedCurrent, loadSaved, storeSaved, type SavedCustomer } from "@/lib/booking/saved-customer";
 import { cn } from "@/lib/utils";
 
 export interface DayOption {
@@ -28,6 +29,7 @@ const STEP_TITLES: Record<Step, string> = {
 };
 
 interface Props {
+  tenantSlug: string;
   tenantName: string;
   logoUrl?: string | null;
   catalog: BookingCatalog;
@@ -38,7 +40,7 @@ interface Props {
   privacySummary: string | null;
 }
 
-export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, privacySummary }: Props) {
+export function BookingFlow({ tenantSlug, tenantName, logoUrl, catalog, days, legalBase, privacySummary }: Props) {
   const [step, setStep] = useState<Step>(1);
   const [service, setService] = useState<PublicService | null>(null);
   const [staffChoice, setStaffChoice] = useState<string>(ANY);
@@ -48,6 +50,10 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Extract<BookingResult, { ok: true }> | null>(null);
   const [pending, startTransition] = useTransition();
+  // Datos recordados en este dispositivo (solo se usan en el paso 4, que nunca se renderiza en el servidor).
+  const [saved, setSaved] = useState<SavedCustomer | null>(() => (typeof window === "undefined" ? null : loadSaved(tenantSlug)));
+  const [formKey, setFormKey] = useState(0);
+  const acceptedBefore = hasAcceptedCurrent(saved, privacySummary);
 
   const staffForService = useMemo(
     () => (service ? catalog.staff.filter((s) => s.serviceIds.includes(service.id)) : []),
@@ -88,7 +94,7 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
     if (!service || !slot) return;
     setError(null);
     // Respaldo del atributo "required": el servidor y SQL lo exigen de todos modos.
-    if (form.get("accept") !== "on") {
+    if (!acceptedBefore && form.get("accept") !== "on") {
       setError("Para reservar necesitas aceptar el aviso de privacidad y los términos de uso.");
       return;
     }
@@ -110,6 +116,20 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
         remindersEmail: wantsReminders,
       });
       if (res.ok) {
+        if (form.get("remember") === "on") {
+          const next: SavedCustomer = {
+            name: String(form.get("name") ?? "").trim(),
+            phone: String(form.get("phone") ?? "").trim(),
+            email: String(form.get("email") ?? "").trim(),
+            reminders: wantsReminders,
+            consent: consentKey(privacySummary),
+          };
+          storeSaved(tenantSlug, next);
+          setSaved(next);
+        } else {
+          clearSaved(tenantSlug);
+          setSaved(null);
+        }
         setResult(res);
         return;
       }
@@ -246,7 +266,7 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
         )}
 
         {step === 4 && service && slot && (
-          <form action={submit} className="flex flex-col gap-4">
+          <form key={formKey} action={submit} className="flex flex-col gap-4">
             <div className="rounded-lg bg-muted p-3 text-sm">
               <p className="font-medium">{service.name}</p>
               <p className="text-muted-foreground">
@@ -262,10 +282,11 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
               <p className="mt-1 font-medium">{formatPrice(service.price)}</p>
             </div>
 
-            <Field label="Nombre" name="name" autoComplete="name" required minLength={2} maxLength={120} />
+            <Field label="Nombre" name="name" autoComplete="name" defaultValue={saved?.name} required minLength={2} maxLength={120} />
             <Field
               label="Teléfono (WhatsApp)"
               name="phone"
+              defaultValue={saved?.phone}
               type="tel"
               inputMode="tel"
               autoComplete="tel"
@@ -273,7 +294,7 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
               required
               pattern="[0-9 +\(\)\-]{10,20}"
             />
-            <Field label="Correo (opcional)" name="email" type="email" autoComplete="email" maxLength={255} />
+            <Field label="Correo (opcional)" name="email" defaultValue={saved?.email} type="email" autoComplete="email" maxLength={255} />
             <label className="flex flex-col gap-1 text-sm font-medium">
               Notas (opcional)
               <span className="text-xs font-normal text-muted-foreground">Preferencias para tu cita. No escribas datos de salud.</span>
@@ -287,10 +308,9 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
 
             <div className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
               {privacySummary ? <p className="text-xs text-muted-foreground">{privacySummary}</p> : null}
-              <label className="flex items-start gap-2">
-                <input type="checkbox" name="accept" required className="mt-0.5 size-4 shrink-0 accent-primary" />
-                <span>
-                  He leído el{" "}
+              {acceptedBefore ? (
+                <p className="text-xs text-muted-foreground">
+                  Ya aceptaste en este dispositivo el{" "}
                   <a href={`${legalBase}/privacidad`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                     aviso de privacidad
                   </a>{" "}
@@ -298,16 +318,54 @@ export function BookingFlow({ tenantName, logoUrl, catalog, days, legalBase, pri
                   <a href={`${legalBase}/terminos`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                     términos de uso
                   </a>{" "}
-                  y los acepto.
-                </span>
-              </label>
+                  vigentes. Al confirmar, se registra de nuevo tu aceptación.
+                </p>
+              ) : (
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" name="accept" required className="mt-0.5 size-4 shrink-0 accent-primary" />
+                  <span>
+                    He leído el{" "}
+                    <a href={`${legalBase}/privacidad`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                      aviso de privacidad
+                    </a>{" "}
+                    y los{" "}
+                    <a href={`${legalBase}/terminos`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                      términos de uso
+                    </a>{" "}
+                    y los acepto.
+                  </span>
+                </label>
+              )}
               {REMINDER_OPT_IN_VISIBLE ? (
                 <label className="flex items-start gap-2">
-                  <input type="checkbox" name="reminders" className="mt-0.5 size-4 shrink-0 accent-primary" />
+                  <input type="checkbox" name="reminders" defaultChecked={saved?.reminders} className="mt-0.5 size-4 shrink-0 accent-primary" />
                   <span>Quiero recibir un recordatorio de mi cita por correo (opcional).</span>
                 </label>
               ) : null}
             </div>
+
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="remember" defaultChecked={saved !== null} className="mt-0.5 size-4 shrink-0 accent-primary" />
+              <span>
+                Recordar mis datos en este dispositivo
+                <span className="block text-xs text-muted-foreground">
+                  Se guardan solo en tu navegador (nombre, teléfono, correo y tu aceptación del aviso) para no volver a escribirlos.
+                </span>
+              </span>
+            </label>
+            {saved ? (
+              <button
+                type="button"
+                onClick={() => {
+                  clearSaved(tenantSlug);
+                  setSaved(null);
+                  setFormKey((k) => k + 1);
+                }}
+                className="self-start text-xs text-muted-foreground underline underline-offset-2"
+              >
+                Borrar mis datos guardados
+              </button>
+            ) : null}
 
             {error && <ErrorNote message={error} />}
 
