@@ -25,7 +25,7 @@ const SKIP: Record<string, string> = {
 /** Recordatorios por correo: interruptor del dueño y últimos envíos (sin datos personales del cliente). */
 export default async function RemindersPage() {
   const ctx = await requireAdmin({ ownerOnly: true });
-  const [{ data: tenant }, { data: jobs }] = await Promise.all([
+  const [{ data: tenant, error: tenantError }, { data: jobs, error: jobsError }] = await Promise.all([
     ctx.db.from("tenants").select("reminders_email_enabled").eq("id", ctx.tenant.id).maybeSingle(),
     ctx.db
       .from("reminder_jobs")
@@ -33,6 +33,8 @@ export default async function RemindersPage() {
       .order("created_at", { ascending: false })
       .limit(20),
   ]);
+  const broken = Boolean(tenantError || jobsError);
+  if (broken) console.error("recordatorios: no se pudo leer", { tenant: tenantError?.code, jobs: jobsError?.code });
   const enabled = Boolean(tenant?.reminders_email_enabled);
   const fmt = new Intl.DateTimeFormat("es-MX", { timeZone: ctx.tenant.timezone, dateStyle: "medium", timeStyle: "short" });
 
@@ -45,6 +47,13 @@ export default async function RemindersPage() {
           21:00. El correo incluye un enlace para cancelar o cambiar la cita y otro para dejar de recibir recordatorios.
         </p>
       </div>
+
+      {broken ? (
+        <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          No se pudo leer el estado de los recordatorios. Lo más probable es que falte aplicar la migración
+          20261211000000_sprint10_recordatorios.sql en Supabase.
+        </p>
+      ) : null}
 
       <Card className="flex flex-col gap-4 p-5">
         <CardTitle>Recordatorios por correo</CardTitle>
