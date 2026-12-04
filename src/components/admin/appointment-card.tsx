@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/card";
 import type { AgendaAppointment } from "@/lib/admin/queries";
 import { isActiveStatus, STATUS_LABELS, STATUS_STYLES } from "@/lib/admin/status";
 import { appointmentMessage, toWhatsAppNumber, whatsAppLink } from "@/lib/admin/whatsapp";
+import { canManageAppointment } from "@/lib/admin/permissions";
 import { formatDateTime, formatTime } from "@/lib/booking/format";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,8 @@ export interface CardContext {
   tenantName: string;
   tenantPhone: string | null;
   href: (path?: string) => string;
+  /** Quién mira la agenda: las acciones solo salen en citas propias (o todas, si es dueño). */
+  viewer: { isOwner: boolean; memberId: string };
 }
 
 /**
@@ -43,7 +46,8 @@ export function appointmentWhatsApp(a: AgendaAppointment, c: CardContext): strin
 /** Tarjeta de la agenda diaria: datos clave, estado a un clic y WhatsApp. */
 export function AppointmentCard({ a, c }: { a: AgendaAppointment; c: CardContext }) {
   const serviceEnd = new Date(a.start.getTime() + (a.serviceMinutes || (a.end.getTime() - a.start.getTime()) / 60_000) * 60_000);
-  const wa = appointmentWhatsApp(a, c);
+  const canManage = canManageAppointment(c.viewer, a.staffId);
+  const wa = canManage ? appointmentWhatsApp(a, c) : null;
   const active = isActiveStatus(a.status);
   return (
     <article
@@ -66,7 +70,7 @@ export function AppointmentCard({ a, c }: { a: AgendaAppointment; c: CardContext
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <StatusButtons id={a.id} status={a.status} compact />
+        {canManage ? <StatusButtons id={a.id} status={a.status} compact /> : <span className="text-xs text-muted-foreground">Solo lectura</span>}
         {wa ? (
           <a
             href={wa}

@@ -8,6 +8,7 @@ import { StatusButtons } from "@/components/admin/status-buttons";
 import { Badge, Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { updateAppointmentNotes } from "@/lib/admin/actions/appointments";
+import { canManageAppointment, NOT_YOUR_APPOINTMENT } from "@/lib/admin/permissions";
 import { formatPhone } from "@/lib/admin/format";
 import { getAppointment } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/session";
@@ -24,12 +25,17 @@ export default async function AppointmentPage({ params }: Props) {
   if (!a) notFound();
 
   const tz = ctx.tenant.timezone;
-  const wa = appointmentWhatsApp(a, {
-    timeZone: tz,
-    tenantName: ctx.tenant.name,
-    tenantPhone: ctx.tenant.whatsappPhone,
-    href: ctx.href,
-  });
+  const viewer = { isOwner: ctx.isOwner, memberId: ctx.member.id };
+  const canManage = canManageAppointment(viewer, a.staffId);
+  const wa = canManage
+    ? appointmentWhatsApp(a, {
+        timeZone: tz,
+        tenantName: ctx.tenant.name,
+        tenantPhone: ctx.tenant.whatsappPhone,
+        href: ctx.href,
+        viewer,
+      })
+    : null;
   const blockMinutes = Math.round((a.end.getTime() - a.start.getTime()) / 60_000);
 
   return (
@@ -66,11 +72,17 @@ export default async function AppointmentPage({ params }: Props) {
           <dd>{a.source === "public" ? "Reserva en línea" : "Panel"}</dd>
         </dl>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusButtons id={a.id} status={a.status} />
-        </div>
+        {canManage ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusButtons id={a.id} status={a.status} />
+          </div>
+        ) : null}
 
-        {wa ? (
+        {!canManage ? (
+          <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+            {NOT_YOUR_APPOINTMENT} Aquí solo puedes verla.
+          </p>
+        ) : wa ? (
           <a
             href={wa}
             target="_blank"
@@ -85,6 +97,7 @@ export default async function AppointmentPage({ params }: Props) {
         )}
       </Card>
 
+      {canManage ? (
       <Card>
         <ActionForm action={updateAppointmentNotes} submitLabel="Guardar notas" variant="outline">
           <input type="hidden" name="id" value={a.id} />
@@ -94,6 +107,12 @@ export default async function AppointmentPage({ params }: Props) {
           <Textarea id="notes" name="notes" defaultValue={a.notes ?? ""} maxLength={500} />
         </ActionForm>
       </Card>
+      ) : a.notes ? (
+        <Card>
+          <h2 className="text-sm font-medium">Notas</h2>
+          <p className="mt-1 whitespace-pre-line text-sm">{a.notes}</p>
+        </Card>
+      ) : null}
     </div>
   );
 }

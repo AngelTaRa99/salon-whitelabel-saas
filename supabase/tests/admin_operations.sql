@@ -18,7 +18,7 @@ INSERT INTO customers (id, tenant_id, full_name, phone) VALUES
   ('aaaaaaaa-0000-0000-0000-0000000000d1', 'aaaaaaaa-0000-0000-0000-000000000001', 'Cliente', '5512345678');
 INSERT INTO appointments (id, tenant_id, service_id, staff_id, customer_id, start_at, end_at, total_price) VALUES
   ('aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1',
-   'aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-0000-0000-0000-0000000000d1', now() + interval '1 day', now() + interval '1 day 30 min', 100);
+   'aaaaaaaa-0000-0000-0000-0000000000a2', 'aaaaaaaa-0000-0000-0000-0000000000d1', now() + interval '1 day', now() + interval '1 day 30 min', 100);
 
 DO $$
 DECLARE n int; t uuid;
@@ -40,7 +40,7 @@ BEGIN
   PERFORM set_config('request.uid', '00000000-0000-0000-0000-0000000000a4', true);
   IF claim_membership() IS NOT NULL THEN RAISE EXCEPTION 'FALLO: vinculó un email sin ficha'; END IF;
 
-  -- Staff: puede mover el estado de una cita por transiciones válidas.
+  -- Staff: puede mover el estado de SU cita (la e1 es de Staff A) por transiciones válidas.
   PERFORM set_config('request.uid', '00000000-0000-0000-0000-0000000000a2', true);
   UPDATE appointments SET status = 'confirmed' WHERE id = 'aaaaaaaa-0000-0000-0000-0000000000e1';
   GET DIAGNOSTICS n = ROW_COUNT; IF n <> 1 THEN RAISE EXCEPTION 'FALLO: staff no pudo confirmar'; END IF;

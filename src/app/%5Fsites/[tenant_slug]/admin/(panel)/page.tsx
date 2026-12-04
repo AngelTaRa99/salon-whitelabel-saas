@@ -32,7 +32,13 @@ export default async function AgendaPage({ searchParams }: Props) {
     getStaff(ctx),
     getAppointments(ctx, firstDay, lastDay),
   ]);
-  const staffFilter = staff.some((s) => s.id === sp.staff) ? (sp.staff as string) : "";
+  // El staff abre la agenda filtrada a sus propias citas; "Todo el personal" (staff=) las muestra todas.
+  const staffFilter =
+    sp.staff === undefined && !ctx.isOwner
+      ? ctx.member.id
+      : staff.some((s) => s.id === sp.staff)
+        ? (sp.staff as string)
+        : "";
   const visible = staffFilter ? appointments.filter((a) => a.staffId === staffFilter) : appointments;
   // Columnas: personal activo, más quien tenga citas aunque ya esté inactivo.
   const columns = staff.filter(
@@ -50,6 +56,7 @@ export default async function AgendaPage({ searchParams }: Props) {
     if (d !== today) q.set("date", d);
     if (v === "semana" || v === "mes") q.set("vista", v);
     if (s) q.set("staff", s);
+    else if (!ctx.isOwner) q.set("staff", ""); // para el staff, "todos" debe ser explícito
     const qs = q.toString();
     return qs ? `${ctx.href()}?${qs}` : ctx.href();
   };
@@ -59,6 +66,7 @@ export default async function AgendaPage({ searchParams }: Props) {
     tenantName: ctx.tenant.name,
     tenantPhone: ctx.tenant.whatsappPhone,
     href: ctx.href,
+    viewer: { isOwner: ctx.isOwner, memberId: ctx.member.id },
   };
   // En la vista mensual el resumen cuenta solo el mes, no los días vecinos de la cuadrícula.
   const counted =
@@ -137,7 +145,7 @@ export default async function AgendaPage({ searchParams }: Props) {
         </form>
         <form method="get" className="flex items-center gap-2">
           {view !== "dia" ? <input type="hidden" name="vista" value={view} /> : null}
-          {staffFilter ? <input type="hidden" name="staff" value={staffFilter} /> : null}
+          {staffFilter || !ctx.isOwner ? <input type="hidden" name="staff" value={staffFilter} /> : null}
           <input
             type="date"
             name="date"
