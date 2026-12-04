@@ -22,6 +22,9 @@ GRANT EXECUTE ON FUNCTION get_auth_member_id() TO authenticated;
 -- Citas: leer todo el salón; escribir solo el dueño o el especialista asignado.
 -- (DELETE ya estaba revocado a authenticated desde el Sprint 3.)
 DROP POLICY IF EXISTS "Tenant manages appointments" ON appointments;
+DROP POLICY IF EXISTS "Tenant reads appointments" ON appointments;
+DROP POLICY IF EXISTS "Owner or assigned staff inserts appointments" ON appointments;
+DROP POLICY IF EXISTS "Owner or assigned staff updates appointments" ON appointments;
 
 CREATE POLICY "Tenant reads appointments" ON appointments
   FOR SELECT TO authenticated
