@@ -13,7 +13,8 @@ export interface SendInput {
   text: string;
   /** Misma llave en un reintento = Resend no duplica el correo. */
   idempotencyKey: string;
-  optOutUrl: string;
+  /** Solo los correos de marketing/recordatorio al cliente; los avisos internos no la llevan. */
+  optOutUrl?: string;
 }
 
 /**
@@ -38,9 +39,7 @@ export async function sendEmail(input: SendInput, fetchImpl: typeof fetch = fetc
         subject: input.subject,
         html: input.html,
         text: input.text,
-        headers: {
-          "List-Unsubscribe": `<${input.optOutUrl}>`,
-        },
+        ...(input.optOutUrl ? { headers: { "List-Unsubscribe": `<${input.optOutUrl}>` } } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });
